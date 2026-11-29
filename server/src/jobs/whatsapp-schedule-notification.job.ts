@@ -5,6 +5,7 @@ import { DateTime } from 'luxon';
 import { pool } from '../db/pool';
 import { ISRAEL_TIMEZONE, computeWeddingMessageScheduleDates, computeWhenLabel } from '../utils/scheduling.util';
 import { sendMail } from '../services/email.service';
+import { LEGACY_SCHEDULER_FROZEN } from './whatsapp-scheduler.job';
 import {
   buildTomorrowWhatsappNotificationEmail,
   TomorrowWhatsappScheduledMessage,
@@ -323,6 +324,7 @@ export async function runWhatsappScheduleNotificationOnce(): Promise<void> {
       const templatesTomorrow = (
         ['wedding_confirmation', 'wedding_reminder', 'wedding_day_before', 'wedding_post_thanks'] as const
       ).filter((t) => {
+        if (LEGACY_SCHEDULER_FROZEN) return false;
         if (groupedTemplates.has(t)) return false;
         if (lockedMap[t]) return false;
         if (isoDateMap[t] === tomorrowISODate) return true;

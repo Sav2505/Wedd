@@ -55,6 +55,7 @@ interface GuestRow {
 const DEFAULT_CRON =
   process.env.WHATSAPP_SCHEDULER_CRON ?? '0 12 * * *';
 const ENABLED = String(process.env.WHATSAPP_SCHEDULER_ENABLED ?? 'true').toLowerCase() === 'true';
+export const LEGACY_SCHEDULER_FROZEN = true;
 const RATE_PER_MINUTE = Math.max(1, Number(process.env.WHATSAPP_SEND_RATE_PER_MINUTE ?? 80));
 const BATCH_SIZE = Math.max(1, Number(process.env.WHATSAPP_BATCH_SIZE ?? 20));
 const INTERVAL_MS = Math.ceil(60_000 / RATE_PER_MINUTE);
@@ -395,6 +396,7 @@ async function processTemplateForWedding(
 }
 
 export async function runWhatsappSchedulerOnce(): Promise<void> {
+  if (LEGACY_SCHEDULER_FROZEN) return;
   const lockClient = await pool.connect();
   let locked = false;
   try {
@@ -432,7 +434,7 @@ export async function runWhatsappSchedulerOnce(): Promise<void> {
 }
 
 export function initWhatsappScheduler(): void {
-  if (ENABLED) {
+  if (!LEGACY_SCHEDULER_FROZEN && ENABLED) {
     cron.schedule(
       DEFAULT_CRON,
       () => {

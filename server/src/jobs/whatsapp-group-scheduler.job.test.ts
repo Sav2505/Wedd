@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DateTime } from 'luxon';
+import cron from 'node-cron';
 import { pool } from '../db/pool';
 
 test('a group is paused without sending when the whole group does not fit the quota', async () => {
@@ -65,6 +66,7 @@ test('a due group uses its reserved quota and records a successful send', async 
   const originalEnv = { ...process.env };
   const queries: Array<{ sql: string; values: unknown[] }> = [];
   let sends = 0;
+  let claimable = true;
   process.env.IS_PROD = 'true';
   process.env.WHATSAPP_TEST_ONLY = 'false';
   process.env.WHATSAPP_PHONE_NUMBER_ID = 'phone-id';
@@ -83,7 +85,7 @@ test('a due group uses its reserved quota and records a successful send', async 
     query: async (sql: string, values: unknown[] = []) => {
       queries.push({ sql, values });
       if (sql.includes('pg_try_advisory_lock')) return { rows: [{ locked: true }] };
-      if (sql.includes("status = 'scheduled' FOR UPDATE")) return { rows: [{}] };
+      if (sql.includes("status = 'scheduled' FOR UPDATE")) return { rows: claimable ? [{}] : [] };
       if (sql.includes('LEFT JOIN wedding_message_log')) return { rows: [guest] };
       if (sql.includes('AS ready')) return { rows: [{ ready: true }] };
       if (sql.includes('COUNT(*)')) return { rows: [{ count: '249' }] };
@@ -102,6 +104,7 @@ test('a due group uses its reserved quota and records a successful send', async 
     if (sql.includes('SELECT g.phone, wi.whatsapp_owner_confirmed')) return { rows: [{ phone: guest.phone, whatsapp_owner_confirmed: true, eligible: true }] };
     if (sql.includes('pg_constraint')) return { rows: [{ needsUpdate: false }] };
     if (sql.includes('INSERT INTO wedding_message_log')) return { rows: [{ id: 100, attempt_count: 1 }] };
+    if (sql.includes("SET status = 'completed'")) claimable = false;
     return { rows: [], rowCount: 1 };
   }) as unknown as typeof pool.query;
   globalThis.fetch = (async () => {
@@ -115,8 +118,15 @@ test('a due group uses its reserved quota and records a successful send', async 
     assert.ok(queries.some((call) => call.sql.includes("d.status = 'sending'") && call.sql.includes("status = 'unknown'")));
     assert.ok(queries.some((call) => call.sql.includes('UPDATE whatsapp_quota_reservations') && call.values[0] === '42' && call.values[1] === 'accepted'));
     assert.ok(queries.some((call) => call.sql.includes("SET status = 'completed'") && call.values[0] === '1'));
+    assert.ok(queries.some((call) => call.sql.includes("status = 'scheduled' AND scheduled_at <= NOW()")));
+    assert.ok(queries.some((call) => call.sql.includes('AND NOT EXISTS') && call.sql.includes('wedding_whatsapp_group_deliveries')));
     queries.length = 0;
     sends = 0;
+    await runWhatsappGroupSchedulerOnce();
+    assert.equal(sends, 0);
+    assert.equal(queries.some((call) => call.sql.includes('INSERT INTO wedding_whatsapp_group_deliveries')), false);
+    claimable = true;
+    queries.length = 0;
     globalThis.fetch = (async () => {
       sends += 1;
       return new Response(JSON.stringify({ error: { message: 'server error' } }), { status: 500 });
@@ -130,5 +140,65 @@ test('a due group uses its reserved quota and records a successful send', async 
     pool.query = originalQuery;
     globalThis.fetch = originalFetch;
     process.env = originalEnv;
+  }
+});
+
+test('legacy scheduler cannot run or register even when enabled; group scheduler still registers', async () => {
+  const originalConnect = pool.connect;
+  const originalQuery = pool.query;
+  const originalFetch = globalThis.fetch;
+  const originalSchedule = cron.schedule;
+  const originalEnv = { ...process.env };
+  const expressions: string[] = [];
+  process.env.WHATSAPP_SCHEDULER_ENABLED = 'true';
+  process.env.WHATSAPP_GROUP_SCHEDULER_ENABLED = 'true';
+  process.env.IS_PROD = 'true';
+  process.env.WHATSAPP_TEST_ONLY = 'false';
+  pool.connect = (async () => { throw new Error('legacy scheduler must not access the database'); }) as unknown as typeof pool.connect;
+  pool.query = (async () => { throw new Error('legacy scheduler must not query the database'); }) as unknown as typeof pool.query;
+  globalThis.fetch = (async () => { throw new Error('legacy scheduler must not send'); }) as typeof fetch;
+  cron.schedule = ((expression: string) => { expressions.push(expression); return {} as ReturnType<typeof cron.schedule>; }) as typeof cron.schedule;
+  try {
+    const { runWhatsappSchedulerOnce, initWhatsappScheduler } = await import('./whatsapp-scheduler.job.js');
+    await runWhatsappSchedulerOnce();
+    initWhatsappScheduler();
+    assert.deepEqual(expressions, ['* * * * *']);
+  } finally {
+    pool.connect = originalConnect;
+    pool.query = originalQuery;
+    globalThis.fetch = originalFetch;
+    cron.schedule = originalSchedule;
+    process.env = originalEnv;
+  }
+});
+
+test('notification ignores legacy dates when there are no group schedules', async () => {
+  const originalQuery = pool.query;
+  const now = DateTime.now().setZone('Asia/Jerusalem');
+  const nextSendDay = now.plus({ days: now.plus({ days: 1 }).weekday === 6 ? 2 : 1 });
+  let queriedEmail = false;
+  let queriedGroups = false;
+  pool.query = (async (sql: string) => {
+    if (sql.includes('JOIN wedding_message_schedule s')) return { rows: [{
+      id: 12, bride_name: 'רונה', groom_name: 'יואב', wedding_date: nextSendDay.toISODate(),
+      wedding_time: '19:30', wedding_canpoy_time: '20:30', venue_name: 'גן',
+      whatsapp_owner_confirmed: true, invitation_days_before: 0, reminder_days_before: 0,
+      day_before_offset_days: 0, invitation_locked_at: null, reminder_locked_at: null,
+      day_before_locked_at: null, post_thanks_locked_at: null,
+    }] };
+    if (sql.includes('FROM wedding_whatsapp_group_schedule s')) {
+      queriedGroups = true;
+      return { rows: [] };
+    }
+    if (sql.includes('SELECT email')) queriedEmail = true;
+    throw new Error('no legacy notification should be prepared');
+  }) as unknown as typeof pool.query;
+  try {
+    const { runWhatsappScheduleNotificationOnce } = await import('./whatsapp-schedule-notification.job.js');
+    await runWhatsappScheduleNotificationOnce();
+    assert.equal(queriedGroups, true);
+    assert.equal(queriedEmail, false);
+  } finally {
+    pool.query = originalQuery;
   }
 });

@@ -26,9 +26,10 @@ import {
     patchWeddingMessageSchedule,
     uploadWeddingInvitationImage,
     type GroupMessageTemplate,
+    type GroupScheduleData,
 } from '../services/weddingMessageSchedule.service';
 import { WeddingMessageSchedule } from '../types/domain';
-import { computeSchedulePreview, formatScheduleDateTime } from '../utils/scheduling.util';
+import { computeSchedulePreview, formatScheduleDateTime, getGroupScheduleSlots } from '../utils/scheduling.util';
 import LoadingOverlay from './LoadingOverlay';
 import WhatsAppMessagePreview from './WhatsAppMessagePreview';
 import GroupMessageScheduleEditor from './GroupMessageScheduleEditor';
@@ -65,6 +66,7 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
     const [reminderDays, setReminderDays] = useState(14);
     const [dayBeforeDays, setDayBeforeDays] = useState(1);
     const [activeGroupTemplates, setActiveGroupTemplates] = useState<GroupMessageTemplate[]>([]);
+    const [groupSchedule, setGroupSchedule] = useState<GroupScheduleData | null>(null);
     const [invitationGroupStarted, setInvitationGroupStarted] = useState(false);
     const [previewOpen, setPreviewOpen] = useState<{ invitation: boolean; reminder: boolean; dayBefore: boolean, thankYou: boolean }>({
         invitation: false,
@@ -173,6 +175,7 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
     const reminderGrouped = activeGroupTemplates.includes('wedding_reminder');
     const dayBeforeGrouped = activeGroupTemplates.includes('wedding_day_before');
     const thanksGrouped = activeGroupTemplates.includes('wedding_post_thanks');
+    const dayBeforeSlots = groupSchedule ? getGroupScheduleSlots(groupSchedule, 'wedding_day_before') : [];
 
     async function handleSave() {
         if (!schedule) return;
@@ -313,11 +316,6 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
                                 <Typography variant="body2" sx={{ color: '#5A4A2A' }}>
                                     {invitationGrouped ? 'מועד השליחה מוגדר לפי קבוצות' : `תאריך שליחה מחושב: ${displayInvitationDate ? formatScheduleDateTime(displayInvitationDate) : '-'}`}
                                 </Typography>
-                                {invitationLocked && (
-                                    <Alert severity="warning" sx={{ py: 0 }}>
-                                        {schedule.invitation_locked_at ? `ההודעה כבר נשלחה בתאריך ${formatScheduleDateTime(schedule.invitation_locked_at)} ולא ניתנת עוד לעריכה.` : 'שליחת ההזמנה לקבוצה כבר החלה ותמונת ההזמנה אינה ניתנת לעריכה.'}
-                                    </Alert>
-                                )}
                                 <Button
                                     size="small"
                                     onClick={() => togglePreview('invitation')}
@@ -432,6 +430,15 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
                                 <Typography variant="body2" sx={{ color: '#5A4A2A' }}>
                                     {dayBeforeGrouped ? 'מועד השליחה מוגדר לפי קבוצות' : `תאריך שליחה מחושב: ${displayDayBeforeDate ? formatScheduleDateTime(displayDayBeforeDate) : '-'}`}
                                 </Typography>
+                                {dayBeforeGrouped && dayBeforeSlots.map((slot, index) => (
+                                    <Typography key={slot.localDateTime} variant="body2" sx={{ color: '#5A4A2A' }}>
+                                        מועד {index + 1}: {formatScheduleDateTime(slot.scheduledAt)} · {slot.rows.map((row) => {
+                                            const name = groupSchedule?.groups.find((group) => group.group_id === row.guest_group_id)?.name ?? 'ללא קבוצה';
+                                            const status = row.status === 'completed' ? 'הושלמה' : row.status === 'processing' ? 'נשלחת' : row.status.startsWith('paused_') ? 'הושהתה' : '';
+                                            return status ? `${name} (${status})` : name;
+                                        }).join(', ')}
+                                    </Typography>
+                                ))}
                                 {dayBeforeLocked && (
                                     <Alert severity="warning" sx={{ py: 0 }}>
                                         ההודעה כבר נשלחה בתאריך {formatScheduleDateTime(schedule.day_before_locked_at!)} ולא ניתנת עוד לעריכה.
@@ -487,7 +494,7 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
 
                             <Typography sx={{ fontWeight: 700, mb: 1 }}>{thanksGrouped ? 'הודעת התודה מתוזמנת לפי קבוצות.' : 'ביום שאחרי (נוודא שלא נופל על שבת) תישלח גם הודעת תודה לכל מי שבא :)'}</Typography>
 
-                            <GroupMessageScheduleEditor key={weddingId} weddingId={weddingId} weddingDate={weddingDate} onActiveTemplatesChange={setActiveGroupTemplates} onInvitationStartedChange={setInvitationGroupStarted} />
+                            <GroupMessageScheduleEditor key={weddingId} weddingId={weddingId} weddingDate={weddingDate} onActiveTemplatesChange={setActiveGroupTemplates} onInvitationStartedChange={setInvitationGroupStarted} onScheduleDataChange={setGroupSchedule} />
 
                             {/* Declaration status section */}
                             <Box sx={{ p: 1.5, borderRadius: 2, border: '1px dashed rgba(201,168,76,0.55)', background: 'rgba(201,168,76,0.06)' }}>
@@ -628,7 +635,7 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
                         fontWeight: 700,
                     }}
                 >
-                    שמירה
+                    שמירת הגדרות כלליות
                 </Button>
             </DialogActions>
             <LoadingOverlay

@@ -118,3 +118,43 @@ test('group selection remains visible but disabled when delivery migrations are 
     pool.query = originalQuery;
   }
 });
+
+test('saving day-before groups stores distinct times for each group', async () => {
+  const originalConnect = pool.connect;
+  const originalEnv = { ...process.env };
+  const inserts: unknown[][] = [];
+  let first = DateTime.now().setZone('Asia/Jerusalem').plus({ days: 2 }).set({ hour: 12, minute: 0, second: 0, millisecond: 0 });
+  if (first.weekday === 6) first = first.plus({ days: 1 });
+  const second = first.plus({ hours: 2 });
+  process.env.IS_PROD = 'true';
+  process.env.WHATSAPP_TEST_ONLY = 'false';
+  process.env.WHATSAPP_GROUP_SCHEDULER_ENABLED = 'true';
+  pool.connect = (async () => ({
+    query: async (sql: string, values: unknown[] = []) => {
+      if (sql.includes('FROM wedding_info wi JOIN guests couple')) return { rows: [{ wedding_date: first.plus({ days: 1 }).toISODate() }] };
+      if (sql.includes('to_regclass')) return { rows: [{ delivery_ready: true, legacy_pauses_ready: true, cutover_ready: true }] };
+      if (sql.includes('AS locked')) return { rows: [{ locked: false }] };
+      if (sql.includes('SELECT status, guest_group_id')) return { rows: [] };
+      if (sql.includes('FROM guest_groups gg')) return { rows: [
+        { group_id: 'first', name: 'קבוצה ראשונה', total: 10, pending: 0, coming: 10 },
+        { group_id: 'second', name: 'קבוצה שנייה', total: 10, pending: 0, coming: 10 },
+      ] };
+      if (sql.includes('INSERT INTO wedding_whatsapp_group_schedule')) inserts.push(values);
+      return { rows: [] };
+    },
+    release: () => undefined,
+  })) as unknown as typeof pool.connect;
+  try {
+    await saveGroupMessageSchedule('couple-1', 12, 'wedding_day_before', [
+      { groupId: 'first', excluded: false, localDateTime: first.toFormat("yyyy-MM-dd'T'HH:mm") },
+      { groupId: 'second', excluded: false, localDateTime: second.toFormat("yyyy-MM-dd'T'HH:mm") },
+    ]);
+    assert.deepEqual(inserts.map((values) => [values[2], values[3], values[4]]), [
+      ['first', first.toUTC().toISO(), 'scheduled'],
+      ['second', second.toUTC().toISO(), 'scheduled'],
+    ]);
+  } finally {
+    pool.connect = originalConnect;
+    process.env = originalEnv;
+  }
+});

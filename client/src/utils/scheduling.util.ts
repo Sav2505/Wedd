@@ -1,11 +1,25 @@
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
+import type { GroupMessageTemplate, GroupScheduleData } from '../services/weddingMessageSchedule.service';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
 
 export const ISRAEL_TIMEZONE = 'Asia/Jerusalem';
+
+export function getGroupScheduleSlots(data: GroupScheduleData, template: GroupMessageTemplate) {
+    const grouped = new Map<string, { scheduledAt: string; rows: GroupScheduleData['schedules'] }>();
+    data.schedules.forEach((row) => {
+        if (row.template_name !== template || !row.scheduled_at || row.status === 'excluded') return;
+        const localDateTime = dayjs(row.scheduled_at).tz(ISRAEL_TIMEZONE).format('YYYY-MM-DDTHH:mm');
+        const slot = grouped.get(localDateTime) ?? { scheduledAt: row.scheduled_at, rows: [] };
+        slot.rows.push(row);
+        grouped.set(localDateTime, slot);
+    });
+    return Array.from(grouped, ([localDateTime, slot]) => ({ localDateTime, ...slot }))
+        .sort((first, second) => first.localDateTime.localeCompare(second.localDateTime));
+}
 
 export interface WeddingScheduleInput {
     invitation_days_before: number;

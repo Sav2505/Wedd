@@ -14,6 +14,7 @@ import {
   getGroupMessageSchedule, saveGroupMessageSchedule,
   type GroupMessageTemplate, type GroupScheduleData,
 } from '../services/weddingMessageSchedule.service';
+import { getGroupScheduleSlots } from '../utils/scheduling.util';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -28,29 +29,16 @@ const templates: Array<{ value: GroupMessageTemplate; label: string }> = [
   { value: 'wedding_post_thanks', label: 'תודה' },
 ];
 
-function localDateTime(value: string): string {
-  return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(new Date(value)).replace(' ', 'T');
-}
-
 function makeDraft(data: GroupScheduleData, template: GroupMessageTemplate): { slots: Slot[]; excluded: GroupId[] } {
   const rows = data.schedules.filter((row) => row.template_name === template);
-  const grouped = new Map<string, GroupId[]>();
-  const excluded: GroupId[] = [];
-  rows.forEach((row) => {
-    if (row.status === 'excluded') excluded.push(row.guest_group_id);
-    else if (row.scheduled_at) {
-      const date = localDateTime(row.scheduled_at);
-      grouped.set(date, [...(grouped.get(date) ?? []), row.guest_group_id]);
-    }
-  });
-  const slots = Array.from(grouped, ([date, groupIds], index) => ({ key: index, localDateTime: date, groupIds }));
+  const excluded = rows.filter((row) => row.status === 'excluded').map((row) => row.guest_group_id);
+  const slots = getGroupScheduleSlots(data, template).map((slot, index) => ({
+    key: index, localDateTime: slot.localDateTime, groupIds: slot.rows.map((row) => row.guest_group_id),
+  }));
   return { slots: slots.length ? slots : [{ key: 0, localDateTime: '', groupIds: [] }], excluded };
 }
 
-export default function GroupMessageScheduleEditor({ weddingId, weddingDate, onActiveTemplatesChange, onInvitationStartedChange }: { weddingId: number; weddingDate?: string; onActiveTemplatesChange: (templates: GroupMessageTemplate[]) => void; onInvitationStartedChange: (started: boolean) => void }) {
+export default function GroupMessageScheduleEditor({ weddingId, weddingDate, onActiveTemplatesChange, onInvitationStartedChange, onScheduleDataChange }: { weddingId: number; weddingDate?: string; onActiveTemplatesChange: (templates: GroupMessageTemplate[]) => void; onInvitationStartedChange: (started: boolean) => void; onScheduleDataChange: (data: GroupScheduleData) => void }) {
   const [data, setData] = useState<GroupScheduleData | null>(null);
   const [template, setTemplate] = useState<GroupMessageTemplate>('wedding_confirmation');
   const [slots, setSlots] = useState<Slot[]>([]);
@@ -64,9 +52,10 @@ export default function GroupMessageScheduleEditor({ weddingId, weddingDate, onA
     getGroupMessageSchedule(weddingId).then((result) => {
       if (!active) return;
       setData(result);
+      onScheduleDataChange(result);
       onActiveTemplatesChange([...new Set(result.schedules.map((row) => row.template_name))]);
       onInvitationStartedChange(result.schedules.some((row) => row.template_name === 'wedding_confirmation' && ['processing', 'completed', 'paused_error'].includes(row.status)));
-      const initialTemplate: GroupMessageTemplate = result.invitation_locked ? 'wedding_reminder' : 'wedding_confirmation';
+      const initialTemplate: GroupMessageTemplate = 'wedding_confirmation';
       setTemplate(initialTemplate);
       const draft = makeDraft(result, initialTemplate);
       setSlots(draft.slots);
@@ -75,7 +64,7 @@ export default function GroupMessageScheduleEditor({ weddingId, weddingDate, onA
       if (active) setMessage({ type: 'error', text: 'לא ניתן לטעון את תזמון הקבוצות' });
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [weddingId, onActiveTemplatesChange, onInvitationStartedChange]);
+  }, [weddingId, onActiveTemplatesChange, onInvitationStartedChange, onScheduleDataChange]);
 
   function chooseTemplate(next: GroupMessageTemplate) {
     if (!data) return;
@@ -130,6 +119,7 @@ export default function GroupMessageScheduleEditor({ weddingId, weddingDate, onA
       await saveGroupMessageSchedule(weddingId, template, assignments);
       const updated = await getGroupMessageSchedule(weddingId);
       setData(updated);
+      onScheduleDataChange(updated);
       onActiveTemplatesChange([...new Set(updated.schedules.map((row) => row.template_name))]);
       onInvitationStartedChange(updated.schedules.some((row) => row.template_name === 'wedding_confirmation' && ['processing', 'completed', 'paused_error'].includes(row.status)));
       const draft = makeDraft(updated, template);
@@ -148,15 +138,12 @@ export default function GroupMessageScheduleEditor({ weddingId, weddingDate, onA
       <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>תזמון לפי קבוצות</Typography>
       {!data.enabled && <Alert severity="warning" sx={{ mt: 1 }}>
         השרת עדיין לא מאפשר שמירת תזמון קבוצות: {data.disabled_reasons?.length ? data.disabled_reasons.join(' · ') : 'גרסת ה־BE שרצה אינה מחזירה פירוט אבחון; יש לפרוס את גרסת ה־BE העדכנית.'}
-        {' '}מחסום 24 השעות אינו מונע שמירה.
       </Alert>}
-      {data.invitation_locked && <Alert severity="info" sx={{ mt: 1 }}>ההזמנה הראשונית כבר נשלחה ולכן אינה ניתנת לתזמון מחדש. נבחרה לשונית התזכורת.</Alert>}
       {message && <Alert severity={message.type} sx={{ mt: 1 }}>{message.text}</Alert>}
       <Tabs value={template} onChange={(_, value: GroupMessageTemplate) => chooseTemplate(value)} variant="scrollable" scrollButtons="auto" aria-label="סוג הודעה">
         {templates.map((item) => <Tab key={item.value} value={item.value} label={item.label} />)}
       </Tabs>
       <Stack spacing={2} sx={{ mt: 2 }}>
-        {templateLocked && <Alert severity="warning">ההזמנה כבר נשלחה בעבר. לא ניתן לשנות או לתזמן אותה מחדש, כדי למנוע הודעות כפולות.</Alert>}
         {rows.some((row) => row.status === 'paused_quota') && <Alert severity="warning">השליחה הושהתה משום שמכסת ההודעות מלאה.</Alert>}
         {rows.some((row) => row.status === 'paused_schedule') && <Alert severity="warning">מועד חלף או שפרטי השליחה אינם שלמים. יש לעדכן את התזמון.</Alert>}
         {rows.some((row) => row.status === 'paused_error') && <Alert severity="error">שליחה הושהתה ויש לבדוק את מצב ההודעות לפני חידושה.</Alert>}

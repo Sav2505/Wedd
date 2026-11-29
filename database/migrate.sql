@@ -83,6 +83,9 @@
 \echo '==> Running migration_031_joined_table.sql...'
 \i migration_031_joined_table.sql
 
+\echo '==> Running migration_032_second_reminder.sql...'
+\i migration_032_second_reminder.sql
+
 \echo '==> Running seed.sql...'
 \i seed.sql
 

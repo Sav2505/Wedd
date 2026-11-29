@@ -3,11 +3,13 @@ import { pool } from '../db/pool';
 import { createError } from '../middleware/errorHandler';
 import { computeWhenLabel, getDaysUntilWedding, ISRAEL_TIMEZONE, type WeddingMessageTemplateName } from '../utils/scheduling.util';
 import { buildTemplateComponents, sendTemplateMessageWithRetry, TEMPLATE_TO_TAB_INDEX, WhatsAppApiError } from './whatsapp.service';
-import { claimMessageLog, markLogFailed, markLogSent } from './weddingMessageLog.service';
+import { claimMessageLog, markLogFailed, markLogSent, markSecondReminderSent } from './weddingMessageLog.service';
 import { WhatsAppQuotaError } from './whatsappQuota.service';
 
-const supportedTemplates: WeddingMessageTemplateName[] = [
-  'wedding_confirmation', 'wedding_reminder', 'wedding_day_before', 'wedding_post_thanks',
+type ManualWeddingMessageTemplate = WeddingMessageTemplateName | 'second_reminder';
+
+const supportedTemplates: ManualWeddingMessageTemplate[] = [
+  'wedding_confirmation', 'wedding_reminder', 'second_reminder', 'wedding_day_before', 'wedding_post_thanks',
 ];
 
 interface ManualMessageRow {
@@ -38,10 +40,10 @@ export async function sendWeddingTemplateForCouple(
   templateName: string,
   testMode = false,
 ): Promise<void> {
-  if (!supportedTemplates.includes(templateName as WeddingMessageTemplateName)) {
+  if (!supportedTemplates.includes(templateName as ManualWeddingMessageTemplate)) {
     throw createError('סוג הודעת WhatsApp אינו תקין', 400);
   }
-  const template = templateName as WeddingMessageTemplateName;
+  const template = templateName as ManualWeddingMessageTemplate;
   const { rows } = await pool.query<ManualMessageRow>(
     `SELECT wi.id AS wedding_id, wi.bride_name, wi.groom_name, wi.wedding_date::text AS wedding_date,
        wi.wedding_time::text AS wedding_time, wi.wedding_canpoy_time::text AS wedding_canpoy_time,
@@ -65,7 +67,7 @@ export async function sendWeddingTemplateForCouple(
 
   const todayIsrael = DateTime.now().setZone(ISRAEL_TIMEZONE).startOf('day');
   const weddingDay = DateTime.fromISO(row.wedding_date, { zone: ISRAEL_TIMEZONE }).startOf('day');
-  if (!testMode && template === 'wedding_reminder' && row.rsvp_status !== 'PENDING') {
+  if (!testMode && (template === 'wedding_reminder' || template === 'second_reminder') && row.rsvp_status !== 'PENDING') {
     throw createError('תזכורת נשלחת רק לאורח שעדיין ממתין לאישור הגעה', 400);
   }
   if (!testMode && (template === 'wedding_day_before' || template === 'wedding_post_thanks') && row.rsvp_status !== 'COMING') {
@@ -86,7 +88,10 @@ export async function sendWeddingTemplateForCouple(
   if (template !== 'wedding_post_thanks' && (!row.wedding_time || !row.wedding_canpoy_time)) {
     throw createError('יש להשלים את שעת קבלת הפנים והחופה לפני השליחה', 400);
   }
-  if (template === 'wedding_day_before' && !row.venue_name) {
+  if (template === 'second_reminder' && !row.venue_name?.trim()) {
+    throw createError('יש להשלים את מיקום האירוע לפני שליחת התזכורת השנייה', 400);
+  }
+  if (template === 'wedding_day_before' && !row.venue_name?.trim()) {
     throw createError('יש להשלים את מיקום האירוע לפני שליחת הודעת היום־לפני', 400);
   }
 
@@ -104,7 +109,7 @@ export async function sendWeddingTemplateForCouple(
     weddingDate: row.wedding_date,
     weddingTime: shortTime(row.wedding_time),
     weddingCanpoyTime: shortTime(row.wedding_canpoy_time),
-    venueName: row.venue_name ?? '',
+    venueName: row.venue_name?.trim() ?? '',
     venueAddress: row.venue_address ?? '',
     guestUrl: `${base}/?${guestUrl.toString()}`,
     invitationImageMediaId: row.invitation_image_media_id ?? undefined,
@@ -123,7 +128,10 @@ export async function sendWeddingTemplateForCouple(
       languageCode: 'he',
       components,
     }, 3, undefined, testMode);
-    if (pending) await markLogSent(pending.id, result.messageId);
+    if (pending) {
+      if (template === 'second_reminder') await markSecondReminderSent(pending.id, result.messageId);
+      else await markLogSent(pending.id, result.messageId);
+    }
   } catch (error) {
     if (pending && (error instanceof WhatsAppQuotaError ||
       (error instanceof WhatsAppApiError && error.statusCode && error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408))) {

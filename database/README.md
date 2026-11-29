@@ -16,6 +16,18 @@
 
 ---
 
+## Second WhatsApp Reminder (Existing Database)
+
+Before deploying the updated server and client, apply only the new migration:
+
+```bash
+psql -U <user> -d <database> -f database/migration_032_second_reminder.sql
+```
+
+The migration adds a guest-level sent timestamp and permits the manual template in the message log. It is safe to rerun. Do not rerun the full migration or seed for this feature. Confirm that Meta has approved `second_reminder` in Hebrew with six body parameters and a dynamic URL button before sending.
+
+---
+
 ## WhatsApp Group Scheduling (In Progress)
 
 Migrations `024` through `029` add the quota ledger, group schedules, delivery

@@ -146,6 +146,7 @@ export async function sendWhatsappInvitation(guestId: string): Promise<void> {
 export type DirectWeddingMessageTemplate =
   | 'wedding_confirmation'
   | 'wedding_reminder'
+  | 'second_reminder'
   | 'wedding_day_before'
   | 'wedding_post_thanks';
 

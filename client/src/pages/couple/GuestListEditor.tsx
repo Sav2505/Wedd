@@ -54,6 +54,7 @@ import ExcelImportModal from '../../components/ExcelImportModal';
 import ScheduleSendIcon from '@mui/icons-material/ScheduleSend';
 import SendIcon from '@mui/icons-material/Send';
 import { getEffectivePartySize, getEffectivePlusCount, getInvitedPartySize } from '../../utils/effectiveAttendance';
+import { directMessageOptions, getDirectMessageUnavailableReason, getSecondReminderStatus, getSecondReminderStatusLabel, type SecondReminderStatus } from '../../utils/directWeddingMessages';
 import { GuestGroup, ManagedGuest, RsvpStatus } from '../../types/domain';
 import {
   createGuest,
@@ -97,40 +98,6 @@ const EMPTY_FORM: GuestForm = {
 type RsvpFilter = 'ALL' | RsvpStatus;
 type RsvpListSort = 'NAME' | 'DATE_DESC' | 'DATE_ASC';
 type RsvpGroupScope = { id: string; name: string; isUngrouped: boolean };
-
-const directMessageOptions: Array<{ value: DirectWeddingMessageTemplate; label: string; description: string }> = [
-  { value: 'wedding_confirmation', label: 'הזמנה ראשונית', description: 'הזמנה אישית עם פרטי האירוע וקישור לאישור הגעה' },
-  { value: 'wedding_reminder', label: 'תזכורת לאישור הגעה', description: 'מיועדת רק למי שטרם הגיב' },
-  { value: 'wedding_day_before', label: 'הודעה לקראת האירוע', description: 'כוללת מיקום, שעות ותווית זמן שמחושבת לפי היום' },
-  { value: 'wedding_post_thanks', label: 'הודעת תודה', description: 'תודה אישית לאחר האירוע' },
-];
-
-function getIsraelDateKey(date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Jerusalem', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(date);
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
-function getDirectMessageUnavailableReason(
-  template: DirectWeddingMessageTemplate,
-  guest: ManagedGuest,
-  weddingDate: string | undefined,
-  today = getIsraelDateKey(),
-  testMode = false,
-): string | null {
-  const eventDate = weddingDate?.slice(0, 10);
-  if (!eventDate) return 'יש להגדיר תאריך אירוע';
-  if (testMode) return null;
-  if (template === 'wedding_reminder' && guest.rsvp_status !== 'PENDING') return 'נשלחת רק למי שטרם הגיב';
-  if ((template === 'wedding_day_before' || template === 'wedding_post_thanks') && guest.rsvp_status !== 'COMING') {
-    return 'נשלחת רק למי שאישר הגעה';
-  }
-  if (template === 'wedding_day_before' && today > eventDate) return 'מועד האירוע כבר עבר';
-  if (template === 'wedding_post_thanks' && today <= eventDate) return 'זמינה לאחר יום האירוע';
-  return null;
-}
 
 function getRsvpMeta(status: RsvpStatus, numberOfGuests: number): {
   label: string;
@@ -278,6 +245,8 @@ export default function GuestListEditor() {
   const [savingWhatsappDeclaration, setSavingWhatsappDeclaration] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [confirmationGuest, setConfirmationGuest] = useState<ManagedGuest | null>(null);
+  const [secondReminderStatus, setSecondReminderStatus] = useState<SecondReminderStatus>('loading');
+  const confirmationRequestRef = useRef(0);
   const [confirmationTemplate, setConfirmationTemplate] = useState<DirectWeddingMessageTemplate>('wedding_confirmation');
   const [confirmationTestMode, setConfirmationTestMode] = useState(false);
   const [sendingConfirmation, setSendingConfirmation] = useState(false);
@@ -508,11 +477,29 @@ export default function GuestListEditor() {
   }, []);
 
   const handleOpenConfirmation = useCallback((guest: ManagedGuest) => {
+    const requestId = ++confirmationRequestRef.current;
     setConfirmationError(null);
     setConfirmationTemplate('wedding_confirmation');
     setConfirmationTestMode(false);
     setConfirmationGuest(guest);
-  }, []);
+    setSecondReminderStatus('loading');
+    if (!info?.id) {
+      setSecondReminderStatus('unknown');
+      return;
+    }
+    void getGuests('', info.id).then((guests) => {
+      if (requestId !== confirmationRequestRef.current) return;
+      const currentGuest = guests.find((item) => item.id === guest.id);
+      if (!currentGuest || currentGuest.second_reminder_sent_at === undefined) {
+        setSecondReminderStatus('unknown');
+        return;
+      }
+      setConfirmationGuest((current) => current?.id === guest.id ? currentGuest : current);
+      setSecondReminderStatus(getSecondReminderStatus(currentGuest.second_reminder_sent_at));
+    }).catch(() => {
+      if (requestId === confirmationRequestRef.current) setSecondReminderStatus('unknown');
+    });
+  }, [info?.id]);
 
   async function handleSendConfirmation() {
     if (!confirmationGuest || sendingConfirmation) return;
@@ -1121,6 +1108,11 @@ export default function GuestListEditor() {
                     <Stack spacing={0.2}>
                       <Typography variant="body2" sx={{ fontWeight: 700 }}>{option.label}</Typography>
                       <Typography variant="caption" color="text.secondary">{option.description}</Typography>
+                      {option.value === 'second_reminder' && (
+                        <Typography variant="caption" role="status" color={secondReminderStatus === 'sent' ? 'success.main' : 'text.secondary'}>
+                          {getSecondReminderStatusLabel(secondReminderStatus)}
+                        </Typography>
+                      )}
                     </Stack>
                   )}
                   sx={{ alignItems: 'flex-start', m: 0 }}
@@ -1147,7 +1139,9 @@ export default function GuestListEditor() {
             <Alert severity="warning" sx={{ mt: 2 }}>יש לאשר שימוש ב-WhatsApp דרך תזמון הודעות לאורחים לפני השליחה.</Alert>
           )}
           <Alert severity="info" sx={{ mt: 1.5 }}>
-            שליחה ידנית תישלח עכשיו ותירשם ביומן. בחירה חוזרת באותה הודעה היא שליחה חוזרת מכוונת.
+            {confirmationTestMode
+              ? 'שליחת בדיקה לא תירשם ביומן ולא תשנה את סטטוס השליחה.'
+              : 'שליחה ידנית תישלח עכשיו ותירשם ביומן. בחירה חוזרת באותה הודעה היא שליחה חוזרת מכוונת.'}
           </Alert>
           {confirmationError && <Alert severity="error" sx={{ mt: 2 }}>{confirmationError}</Alert>}
         </DialogContent>

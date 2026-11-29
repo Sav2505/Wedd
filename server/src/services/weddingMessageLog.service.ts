@@ -1,7 +1,7 @@
 import { pool } from '../db/pool';
 
 export type DeliveryStatus = 'pending' | 'sent' | 'delivered' | 'read' | 'failed';
-export type MessageTemplateName = 'wedding_confirmation' | 'wedding_reminder' | 'wedding_day_before' | 'wedding_post_thanks';
+export type MessageTemplateName = 'wedding_confirmation' | 'wedding_reminder' | 'second_reminder' | 'wedding_day_before' | 'wedding_post_thanks';
 
 export interface MessageLogRow {
   id: number;
@@ -33,6 +33,7 @@ async function ensureWeddingMessageLogSchema(): Promise<void> {
           FROM pg_constraint
           WHERE conname = 'chk_wml_template_name'
             AND pg_get_constraintdef(oid) LIKE '%wedding_post_thanks%'
+            AND pg_get_constraintdef(oid) LIKE '%second_reminder%'
         ) AS "needsUpdate"
       `);
 
@@ -42,13 +43,9 @@ async function ensureWeddingMessageLogSchema(): Promise<void> {
 
       await pool.query(`
         ALTER TABLE wedding_message_log
-        DROP CONSTRAINT IF EXISTS chk_wml_template_name
-      `);
-
-      await pool.query(`
-        ALTER TABLE wedding_message_log
+        DROP CONSTRAINT IF EXISTS chk_wml_template_name,
         ADD CONSTRAINT chk_wml_template_name
-          CHECK (template_name IN ('wedding_confirmation', 'wedding_reminder', 'wedding_day_before', 'wedding_post_thanks'))
+          CHECK (template_name IN ('wedding_confirmation', 'wedding_reminder', 'second_reminder', 'wedding_day_before', 'wedding_post_thanks'))
           NOT VALID
       `);
     })().catch((err) => {
@@ -156,6 +153,23 @@ export async function markLogSent(
      WHERE id = $2`,
     [whatsappMessageId, logId],
   );
+}
+
+export async function markSecondReminderSent(logId: number, whatsappMessageId: string): Promise<void> {
+  const result = await pool.query(
+    `WITH sent_log AS (
+       UPDATE wedding_message_log
+       SET status = 'sent', whatsapp_message_id = $1, error_message = NULL, updated_at = NOW()
+       WHERE id = $2 AND template_name = 'second_reminder'
+       RETURNING guest_id, wedding_id
+     )
+     UPDATE guests g
+     SET second_reminder_sent_at = NOW()
+     FROM sent_log
+     WHERE g.id = sent_log.guest_id AND g.wedding_id = sent_log.wedding_id`,
+    [whatsappMessageId, logId],
+  );
+  if (result.rowCount !== 1) throw new Error('Failed to record second reminder');
 }
 
 export async function markLogFailed(logId: number, errorMessage: string): Promise<void> {

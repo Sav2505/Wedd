@@ -8,6 +8,7 @@ import { completeWhatsAppQuotaReservation, reserveWhatsAppQuota } from './whatsa
 export type SupportedWeddingTemplate =
     | 'wedding_confirmation'
     | 'wedding_reminder'
+    | 'second_reminder'
     | 'wedding_day_before'
     | 'wedding_post_thanks'
     | 'wedding_custom_message';
@@ -24,6 +25,7 @@ export type SupportedWeddingTemplate =
 export const TEMPLATE_TO_TAB_INDEX: Record<SupportedWeddingTemplate, number> = {
     'wedding_confirmation': 5,      // סטטוס הגעה
     'wedding_reminder': 5,           // סטטוס הגעה
+    'second_reminder': 5,
     'wedding_day_before': 0,         // פרטי האירוע
     'wedding_post_thanks': 3,        // גלריה
     'wedding_custom_message': 4,     // מאיתנו אליכם
@@ -334,6 +336,22 @@ export function buildTemplateComponents(input: BuildTemplateComponentsInput): un
                         { type: 'text', text: input.weddingTime },         // {{3}} קבלת פנים
                         { type: 'text', text: input.weddingCanpoyTime },   // {{4}} חופה
                         { type: 'text', text: input.weddingDisplayName },  // {{5}}
+                    ],
+                },
+                buttonComponent,
+            ];
+
+        case 'second_reminder':
+            return [
+                {
+                    type: 'body',
+                    parameters: [
+                        { type: 'text', text: input.guestFirstName },
+                        { type: 'text', text: formattedDate },
+                        { type: 'text', text: input.weddingTime },
+                        { type: 'text', text: input.weddingCanpoyTime },
+                        { type: 'text', text: input.venueName },
+                        { type: 'text', text: input.weddingDisplayName },
                     ],
                 },
                 buttonComponent,

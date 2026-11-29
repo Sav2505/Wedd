@@ -13,10 +13,9 @@ import { completeWhatsAppQuotaReservation, reserveWhatsAppQuotaBatchInTransactio
 import {
   markLogFailed,
   markLogSent,
-  MessageTemplateName,
   claimMessageLog,
 } from '../services/weddingMessageLog.service';
-import { computeWeddingMessageScheduleDates, computeWhenLabel, getDaysUntilWedding, ISRAEL_TIMEZONE } from '../utils/scheduling.util';
+import { computeWeddingMessageScheduleDates, computeWhenLabel, getDaysUntilWedding, ISRAEL_TIMEZONE, type WeddingMessageTemplateName as MessageTemplateName } from '../utils/scheduling.util';
 import { sendWeddingConfirmation } from '../services/weddingConfirmation.service';
 
 interface WeddingInfoRow {

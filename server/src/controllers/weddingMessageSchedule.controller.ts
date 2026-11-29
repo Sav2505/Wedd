@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import { createError } from '../middleware/errorHandler';
 import { getGroupMessageSchedule, isGroupMessageSchedulerEnabled, saveGroupMessageSchedule } from '../services/groupMessageSchedule.service';
+import { getMessageDeliveryHistory } from '../services/messageDeliveryHistory.service';
 import {
   clearInvitationImage,
   getInvitationImage,
@@ -15,6 +16,15 @@ function parseWeddingId(req: Request): number {
     throw createError('מספר חתונה לא תקין', 400);
   }
   return weddingId;
+}
+
+export async function getDeliveryHistory(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const data = await getMessageDeliveryHistory((req as Request & { coupleId: string }).coupleId, parseWeddingId(req));
+    res.json({ success: true, data });
+  } catch (error) {
+    next(error);
+  }
 }
 
 export async function getGroupSchedule(req: Request, res: Response, next: NextFunction): Promise<void> {

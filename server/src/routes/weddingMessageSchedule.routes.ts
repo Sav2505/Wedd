@@ -6,6 +6,7 @@ import {
   downloadInvitationImage,
   getSchedule,
   getGroupSchedule,
+  getDeliveryHistory,
   patchSchedule,
   putGroupSchedule,
   uploadInvitationImage,
@@ -35,6 +36,7 @@ router.use(requireCouple);
 router.get('/:weddingId/message-schedule', getSchedule);
 router.patch('/:weddingId/message-schedule', patchSchedule);
 router.get('/:weddingId/group-message-schedule', getGroupSchedule);
+router.get('/:weddingId/message-delivery-history', getDeliveryHistory);
 router.put('/:weddingId/group-message-schedule/:templateName', putGroupSchedule);
 router.post('/:weddingId/invitation-image', upload.single('image'), uploadInvitationImage);
 router.get('/:weddingId/invitation-image', downloadInvitationImage);

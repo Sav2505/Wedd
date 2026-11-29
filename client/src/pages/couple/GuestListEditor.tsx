@@ -50,6 +50,8 @@ import { exportGuestsToExcel } from '../../utils/exportGuestsToExcel';
 import { buildGuestUrl } from '../../utils/guestUrl';
 import WhatsAppScheduleModal from '../../components/WhatsAppScheduleModal';
 import GuestCustomMessageModal from '../../components/GuestCustomMessageModal';
+import MessageDeliveryHistoryModal from '../../components/MessageDeliveryHistoryModal';
+import TableChartOutlinedIcon from '@mui/icons-material/TableChartOutlined';
 import ExcelImportModal from '../../components/ExcelImportModal';
 import ScheduleSendIcon from '@mui/icons-material/ScheduleSend';
 import SendIcon from '@mui/icons-material/Send';
@@ -239,6 +241,7 @@ export default function GuestListEditor() {
   const { info, refetch: refetchWeddingInfo } = useWeddingInfo();
   const [whatsappScheduleOpen, setWhatsappScheduleOpen] = useState(false);
   const [guestCustomMessageOpen, setGuestCustomMessageOpen] = useState(false);
+  const [messageHistoryOpen, setMessageHistoryOpen] = useState(false);
   const [whatsappDeclarationOpen, setWhatsappDeclarationOpen] = useState(false);
   const [pendingWhatsappAction, setPendingWhatsappAction] = useState<'schedule' | 'custom' | null>(null);
   const [whatsappDeclarationChecked, setWhatsappDeclarationChecked] = useState(false);
@@ -1088,6 +1091,13 @@ export default function GuestListEditor() {
         </Box>
       )}
 
+      <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3, mb: 2 }}>
+        <Button variant="outlined" startIcon={<TableChartOutlinedIcon />} onClick={() => setMessageHistoryOpen(true)} disabled={!info?.id}
+          sx={{ borderColor: '#c9b57e', color: '#65542c', fontWeight: 700, px: 2.5, py: 1 }}>
+          מעקב הודעות לאורחים
+        </Button>
+      </Box>
+
       <Dialog open={confirmationGuest !== null} onClose={sendingConfirmation ? undefined : () => setConfirmationGuest(null)} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ fontFamily: "'Frank Ruhl Libre', serif", fontWeight: 700 }}>שליחת הודעת WhatsApp</DialogTitle>
         <DialogContent>
@@ -1558,6 +1568,7 @@ export default function GuestListEditor() {
         isDeclarationConfirmed={isWhatsappDeclarationConfirmed}
         onClose={() => setGuestCustomMessageOpen(false)}
       />
+      {messageHistoryOpen && info?.id && <MessageDeliveryHistoryModal weddingId={info.id} onClose={() => setMessageHistoryOpen(false)} />}
       <ExcelImportModal
         open={importModalOpen}
         weddingId={info?.id ?? -1}

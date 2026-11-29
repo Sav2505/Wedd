@@ -13,6 +13,7 @@ export interface MessageLogRow {
   error_message: string | null;
   attempt_count: number;
   last_attempt_at: string | null;
+  sent_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -149,6 +150,7 @@ export async function markLogSent(
      SET status = 'sent',
          whatsapp_message_id = $1,
          error_message = NULL,
+       sent_at = NOW(),
          updated_at = NOW()
      WHERE id = $2`,
     [whatsappMessageId, logId],
@@ -159,7 +161,7 @@ export async function markSecondReminderSent(logId: number, whatsappMessageId: s
   const result = await pool.query(
     `WITH sent_log AS (
        UPDATE wedding_message_log
-       SET status = 'sent', whatsapp_message_id = $1, error_message = NULL, updated_at = NOW()
+      SET status = 'sent', whatsapp_message_id = $1, error_message = NULL, sent_at = NOW(), updated_at = NOW()
        WHERE id = $2 AND template_name = 'second_reminder'
        RETURNING guest_id, wedding_id
      )

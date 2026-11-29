@@ -16,6 +16,12 @@
 
 ---
 
+## WhatsApp Message History (Existing Database)
+
+Before deploying message history, apply `migration_033_message_sent_at.sql` to the existing database (after migrations 021 and 032). It is safe to rerun. Do not rerun the full migration or seed; older send dates remain estimates.
+
+---
+
 ## Second WhatsApp Reminder (Existing Database)
 
 Before deploying the updated server and client, apply only the new migration:

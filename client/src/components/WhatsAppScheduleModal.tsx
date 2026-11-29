@@ -34,6 +34,8 @@ import LoadingOverlay from './LoadingOverlay';
 import WhatsAppMessagePreview from './WhatsAppMessagePreview';
 import GroupMessageScheduleEditor from './GroupMessageScheduleEditor';
 
+const SHOW_LEGACY_SCHEDULE_SETTINGS = false;
+
 /** If the ISO date string falls on Saturday (day 6), shift it back to Friday noon. */
 function shiftSaturdayToFriday(isoDate: string): string {
     const d = new Date(isoDate);
@@ -262,9 +264,9 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
         }
     }
 
-    const displayInvitationDate = shiftSaturdayToFriday(previewDates?.invitation_send_at ?? schedule?.invitation_send_at ?? '');
-    const displayReminderDate = shiftSaturdayToFriday(previewDates?.reminder_send_at ?? schedule?.reminder_send_at ?? '');
-    const displayDayBeforeDate = shiftSaturdayToFriday(previewDates?.day_before_send_at ?? schedule?.day_before_send_at ?? '');
+    const displayInvitationDate = SHOW_LEGACY_SCHEDULE_SETTINGS && (previewDates?.invitation_send_at ?? schedule?.invitation_send_at) ? shiftSaturdayToFriday((previewDates?.invitation_send_at ?? schedule?.invitation_send_at)!) : '';
+    const displayReminderDate = SHOW_LEGACY_SCHEDULE_SETTINGS && (previewDates?.reminder_send_at ?? schedule?.reminder_send_at) ? shiftSaturdayToFriday((previewDates?.reminder_send_at ?? schedule?.reminder_send_at)!) : '';
+    const displayDayBeforeDate = SHOW_LEGACY_SCHEDULE_SETTINGS && (previewDates?.day_before_send_at ?? schedule?.day_before_send_at) ? shiftSaturdayToFriday((previewDates?.day_before_send_at ?? schedule?.day_before_send_at)!) : '';
 
     return (
         <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
@@ -301,6 +303,7 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
                         </Box>
                     ) : (
                         <>
+                            {SHOW_LEGACY_SCHEDULE_SETTINGS && <>
                             <Stack spacing={1.5}>
                                 <Typography sx={{ fontWeight: 700, color: '#6E5424' }}>הזמנה ראשונית - <span style={{ fontWeight: "normal" }}>לכולם</span></Typography>
                                 <TextField
@@ -493,6 +496,7 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
                             </Stack>
 
                             <Typography sx={{ fontWeight: 700, mb: 1 }}>{thanksGrouped ? 'הודעת התודה מתוזמנת לפי קבוצות.' : 'ביום שאחרי (נוודא שלא נופל על שבת) תישלח גם הודעת תודה לכל מי שבא :)'}</Typography>
+                            </>}
 
                             <GroupMessageScheduleEditor key={weddingId} weddingId={weddingId} weddingDate={weddingDate} onActiveTemplatesChange={setActiveGroupTemplates} onInvitationStartedChange={setInvitationGroupStarted} onScheduleDataChange={setGroupSchedule} />
 
@@ -624,7 +628,7 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
             </DialogContent>
             <DialogActions sx={{ px: 3, py: 3, justifyContent: 'end' }}>
                 <Button onClick={onClose} sx={{ color: '#A08070' }}>סגירה</Button>
-                <Button
+                {SHOW_LEGACY_SCHEDULE_SETTINGS && <Button
                     variant="contained"
                     startIcon={saving ? <CircularProgress size={14} color="inherit" /> : <SaveIcon />}
                     disabled={loading || saving || !schedule || isWeddingDateMissing}
@@ -636,7 +640,7 @@ export default function WhatsAppScheduleModal({ open, weddingId, weddingDate, on
                     }}
                 >
                     שמירת הגדרות כלליות
-                </Button>
+                </Button>}
             </DialogActions>
             <LoadingOverlay
                 open={saving}

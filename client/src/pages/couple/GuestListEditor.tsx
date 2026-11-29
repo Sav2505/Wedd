@@ -1132,7 +1132,7 @@ export default function GuestListEditor() {
           />
           {confirmationTestMode && (
             <Alert severity="warning" sx={{ mt: 0.5 }}>
-              הודעת בדיקה תישלח למספר של האורח ({confirmationGuest?.phone}), ללא רישום ביומן וללא שימוש במכסת 24 השעות.
+              הודעת בדיקה תישלח למספר של האורח ({confirmationGuest?.phone}), ללא רישום ביומן.
             </Alert>
           )}
           {!isWhatsappDeclarationConfirmed && (

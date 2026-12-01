@@ -15,6 +15,7 @@ import {
   getMyBlessing,
   saveMyBlessing,
   getBlessings,
+  getIplanGuests,
 } from '../controllers/guests.controller';
 
 const router = Router();
@@ -27,6 +28,7 @@ router.put('/me/blessing', requireGuest, saveMyBlessing);
 router.use(requireCouple);
 
 router.get('/blessings', getBlessings);
+router.get('/iplan', getIplanGuests);
 router.get('/groups', getGuestGroups);
 router.post('/groups', createGuestGroup);
 router.put('/groups/:id', updateGuestGroup);

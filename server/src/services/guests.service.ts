@@ -21,6 +21,29 @@ export interface GuestBlessing {
   blessing_updated_at: string | null;
 }
 
+export interface IplanGuest {
+  full_name: string;
+  number_of_guests: number;
+  side: string | null;
+  group_name: string | null;
+  phone: string;
+}
+
+export async function listCoupleIplanGuests(coupleId: string): Promise<IplanGuest[]> {
+  const { rows } = await pool.query<IplanGuest>(
+        `SELECT g.full_name, GREATEST(COALESCE(g.number_of_guests, 1), 1) AS number_of_guests,
+          g.side, gg.name AS group_name, g.phone
+     FROM guests g
+     JOIN guests couple ON couple.wedding_id = g.wedding_id
+     LEFT JOIN guest_groups gg ON gg.id = g.guest_group_id AND gg.wedding_id = g.wedding_id
+     WHERE couple.id = $1 AND couple.role = 'couple' AND g.role = 'guest'
+       AND g.rsvp_status = 'COMING'
+     ORDER BY gg.name NULLS LAST, g.full_name, g.id`,
+    [coupleId],
+  );
+  return rows;
+}
+
 export async function getGuestBlessingById(guestId: string): Promise<GuestBlessing> {
   const { rows } = await pool.query<GuestBlessing>(
     `SELECT id, full_name, blessing, blessing_updated_at FROM guests WHERE id = $1 AND role = 'guest'`,

@@ -36,6 +36,15 @@ export async function getBlessings(req: Request, res: Response, next: NextFuncti
   }
 }
 
+export async function getIplanGuests(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const coupleId = (req as Request & { coupleId: string }).coupleId;
+    res.json({ success: true, data: await guestsService.listCoupleIplanGuests(coupleId) });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function getGuestGroups(
   req: Request,
   res: Response,

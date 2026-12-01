@@ -14,6 +14,7 @@ import {
   FormControlLabel,
   IconButton,
   InputAdornment,
+  Menu,
   MenuItem,
   Radio,
   RadioGroup,
@@ -47,6 +48,8 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import SortIcon from '@mui/icons-material/Sort';
 import { exportGuestsToExcel } from '../../utils/exportGuestsToExcel';
+import { createIplanWorkbook } from '../../utils/exportIplanGuests';
+import { saveAs } from 'file-saver';
 import { buildGuestUrl } from '../../utils/guestUrl';
 import WhatsAppScheduleModal from '../../components/WhatsAppScheduleModal';
 import GuestCustomMessageModal from '../../components/GuestCustomMessageModal';
@@ -65,6 +68,7 @@ import {
   deleteGuestGroup,
   getGuestGroups,
   getGuests,
+  getIplanGuests,
   updateGuest,
   updateGuestGroup,
   sendWhatsappGuestMessage,
@@ -247,6 +251,8 @@ export default function GuestListEditor() {
   const [whatsappDeclarationChecked, setWhatsappDeclarationChecked] = useState(false);
   const [savingWhatsappDeclaration, setSavingWhatsappDeclaration] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [exportMenuAnchor, setExportMenuAnchor] = useState<HTMLElement | null>(null);
+  const [exportingIplan, setExportingIplan] = useState(false);
   const [confirmationGuest, setConfirmationGuest] = useState<ManagedGuest | null>(null);
   const [secondReminderStatus, setSecondReminderStatus] = useState<SecondReminderStatus>('loading');
   const confirmationRequestRef = useRef(0);
@@ -741,6 +747,7 @@ export default function GuestListEditor() {
   }
 
   const handleExportExcel = () => {
+    setExportMenuAnchor(null);
     exportGuestsToExcel(allGuests, info ? `${info?.bride_name} & ${info?.groom_name}` : "", {
       totalGuests: allGuests.length,
       totalPeople: rsvpSummary.effectiveTotalPeople,
@@ -749,6 +756,24 @@ export default function GuestListEditor() {
       pending: rsvpSummary.pending,
     });
   };
+
+  async function handleExportIplan() {
+    setExportMenuAnchor(null);
+    setExportingIplan(true);
+    try {
+      const [guests, response] = await Promise.all([
+        getIplanGuests(),
+        fetch(`${import.meta.env.BASE_URL}wedding_invitations_template_he-IL.xls`),
+      ]);
+      if (!response.ok) throw new Error('שגיאה בטעינת תבנית iPlan');
+      const workbook = createIplanWorkbook(await response.arrayBuffer(), guests);
+      saveAs(new Blob([workbook], { type: 'application/vnd.ms-excel' }), 'iplan-guests.xls');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'שגיאה בייצוא ל-iPlan');
+    } finally {
+      setExportingIplan(false);
+    }
+  }
 
   const isWhatsappDeclarationConfirmed = Boolean(info?.whatsapp_owner_confirmed);
 
@@ -894,7 +919,10 @@ export default function GuestListEditor() {
           <Button
             variant="outlined"
             startIcon={<DownloadIcon />}
-            onClick={handleExportExcel}
+            onClick={(event) => setExportMenuAnchor(event.currentTarget)}
+            disabled={exportingIplan}
+            aria-haspopup="menu"
+            aria-expanded={Boolean(exportMenuAnchor)}
             sx={{
               color: '#2ea043',
               borderColor: 'rgba(46,160,67,0.4)',
@@ -907,8 +935,12 @@ export default function GuestListEditor() {
               '&:hover': { borderColor: '#2ea043', background: 'rgba(46,160,67,0.08)' },
             }}
           >
-            ייצוא לאקסל
+            {exportingIplan ? 'מייצא...' : 'ייצוא לאקסל'}
           </Button>
+          <Menu anchorEl={exportMenuAnchor} open={Boolean(exportMenuAnchor)} onClose={() => setExportMenuAnchor(null)}>
+            <MenuItem onClick={handleExportExcel}>ייצוא רשימת מוזמנים</MenuItem>
+            <MenuItem onClick={handleExportIplan}>ייצוא אקסל iPlan</MenuItem>
+          </Menu>
           <Button
             variant="outlined"
             startIcon={<UploadFileIcon />}

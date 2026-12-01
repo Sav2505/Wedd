@@ -1,5 +1,6 @@
 import api from './api';
 import { ApiResponse, GuestGroup, ManagedGuest, RsvpStatus, GuestRsvpDetails } from '../types/domain';
+import type { IplanGuest } from '../utils/exportIplanGuests';
 export type { GuestRsvpDetails } from '../types/domain';
 
 export interface GuestBlessing {
@@ -161,4 +162,10 @@ export async function sendWhatsappGuestMessage(
     testMode,
   }, { timeout: 60_000 });
   if (!data.success) throw new Error(data.message ?? 'שליחת הודעת WhatsApp נכשלה');
+}
+
+export async function getIplanGuests(): Promise<IplanGuest[]> {
+  const { data } = await api.get<ApiResponse<IplanGuest[]>>('/guests/iplan');
+  if (!data.success || !data.data) throw new Error(data.message ?? 'שגיאה בטעינת מוזמנים ל-iPlan');
+  return data.data;
 }

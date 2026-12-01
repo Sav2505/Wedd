@@ -34,6 +34,7 @@
     "react-router-dom": "^7.13.1",
     "recharts": "^3.9.1",
     "stylis-plugin-rtl": "^2.1.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^3.24.2"
   },
   "devDependencies": {
@@ -51,7 +52,7 @@
     "globals": "^16.5.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
-    "vitest": "^4.0.1",
-    "vite": "^7.3.3"
+    "vite": "^7.3.3",
+    "vitest": "^4.0.1"
   }
 }

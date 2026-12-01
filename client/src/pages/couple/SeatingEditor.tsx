@@ -17,6 +17,7 @@ import TableRowsIcon from '@mui/icons-material/TableRows';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import SaveOutlinedIcon from '@mui/icons-material/SaveOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import RestaurantOutlinedIcon from '@mui/icons-material/RestaurantOutlined';
 import { motion, AnimatePresence } from 'framer-motion';
 import Switch from '@mui/material/Switch';
 import FormControlLabel from '@mui/material/FormControlLabel';
@@ -28,6 +29,7 @@ import { updatePublishTables, updateWeddingInfo } from '../../services/info.serv
 import { useWeddingInfo } from '../../hooks/useWeddingInfo';
 import {
     getAllTables,
+    getTableMeals,
     createTable,
     updateTable,
     updateTablePosition,
@@ -38,6 +40,7 @@ import {
 } from '../../services/tables.service';
 import { getEffectivePartySize, getEffectivePlusCount } from '../../utils/effectiveAttendance';
 import { filterSeatingGuests, getSeatingGuestGroups, type SeatingGuestGroup } from '../../utils/seatingGuestGroups';
+import { getTableMealSummary, type TableMealGuest } from '../../utils/tableMealSummary';
 
 const STAGE_LABEL_STORAGE_KEY = 'wedding.floorPlan.stageLabel';
 const ENTRANCE_POSITION_STORAGE_KEY = 'wedding.floorPlan.entrancePosition';
@@ -98,6 +101,10 @@ export default function SeatingEditor() {
     const [error, setError] = useState<string | null>(null);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [addDialogOpen, setAddDialogOpen] = useState(false);
+    const [mealDialogOpen, setMealDialogOpen] = useState(false);
+    const [tableMeals, setTableMeals] = useState<TableMealGuest[]>([]);
+    const [loadingMeals, setLoadingMeals] = useState(false);
+    const [mealError, setMealError] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
     const [isSavingClosed, setIsSavingClosed] = useState(false);
     const [isSavingLabel, setIsSavingLabel] = useState(false);
@@ -175,6 +182,22 @@ export default function SeatingEditor() {
         if (lookupTimeoutRef.current) clearTimeout(lookupTimeoutRef.current);
     }, []);
 
+    useEffect(() => {
+        if (!mealDialogOpen || !selectedId) return;
+        let active = true;
+        setLoadingMeals(true);
+        setMealError(null);
+        setTableMeals([]);
+        getTableMeals(selectedId).then(meals => {
+            if (active) setTableMeals(meals);
+        }).catch(() => {
+            if (active) setMealError('שגיאה בטעינת סיכום המנות');
+        }).finally(() => {
+            if (active) setLoadingMeals(false);
+        });
+        return () => { active = false; };
+    }, [mealDialogOpen, selectedId]);
+
     // ── Sync edit fields when selection changes ───────────────
 
     useEffect(() => {
@@ -188,6 +211,7 @@ export default function SeatingEditor() {
     // ── Helpers ───────────────────────────────────────────────
 
     const selectedTable = tables.find(t => t.id === selectedId) ?? null;
+    const mealSummary = getTableMealSummary(tableMeals);
     const seatedGuestOptions = tables
         .flatMap(table => table.guests.map(guest => ({
             id: guest.id,
@@ -202,6 +226,7 @@ export default function SeatingEditor() {
     const confirmedUnassignedGuests = filterSeatingGuests(unassigned, selectedGuestGroup, true);
 
     function handleSelectTable(id: string) {
+        if (id !== selectedId) setMealDialogOpen(false);
         if (id !== selectedId) setSelectedGuestGroup(null);
         setSelectedId(id);
         setGuestToAdd(null);
@@ -1009,6 +1034,16 @@ export default function SeatingEditor() {
                                     {selectedTable.is_closed ? 'בטל סגירה' : 'סמן שולחן כסגור'}
                                 </ToggleButton>
 
+                                <Button
+                                    variant="outlined"
+                                    size="small"
+                                    startIcon={<RestaurantOutlinedIcon />}
+                                    onClick={() => setMealDialogOpen(true)}
+                                    sx={{ alignSelf: 'flex-start', borderColor: 'rgba(201,168,76,0.5)', color: '#9A7833', fontWeight: 600 }}
+                                >
+                                    סיכום מנות והערות
+                                </Button>
+
                                 <Divider sx={{ borderColor: 'rgba(201,168,76,0.15)' }} />
 
                                 {/* Shape selector */}
@@ -1346,6 +1381,28 @@ export default function SeatingEditor() {
                     <Button onClick={() => setUnassignedListType(null)} sx={{ color: '#A08070' }}>
                         סגירה
                     </Button>
+                </DialogActions>
+            </Dialog>
+
+            <Dialog open={mealDialogOpen && Boolean(selectedTable)} onClose={() => setMealDialogOpen(false)} fullWidth maxWidth="xs">
+                <DialogTitle sx={{ fontFamily: "'Frank Ruhl Libre', serif", fontWeight: 700, color: '#2C1810' }}>
+                    סיכום מנות - שולחן {selectedTable?.table_number}
+                </DialogTitle>
+                <DialogContent>
+                    {loadingMeals ? <CircularProgress size={24} /> : mealError ? <Alert severity="error">{mealError}</Alert> : <>
+                    <Typography>{mealSummary.regular} מנות רגילות</Typography>
+                    <Typography>{mealSummary.vegetarian} מנות צמחוניות</Typography>
+                    <Typography>{mealSummary.vegan} מנות טבעוניות</Typography>
+                    <Typography sx={{ mt: 2, fontWeight: 700 }}>הערות:</Typography>
+                    {mealSummary.notes.length > 0 ? (
+                        <Box component="ul" sx={{ my: 1, paddingInlineStart: 3, overflowWrap: 'anywhere' }}>
+                            {mealSummary.notes.map((note, index) => <li key={index}>{note}</li>)}
+                        </Box>
+                    ) : <Typography color="text.secondary">אין הערות</Typography>}
+                    </>}
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button onClick={() => setMealDialogOpen(false)}>סגור</Button>
                 </DialogActions>
             </Dialog>
 

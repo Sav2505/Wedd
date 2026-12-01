@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireCouple } from '../middleware/requireCouple';
 import {
   getTables, createTable, updateTable, deleteTable,
-  assignGuest, unassignGuest, getUnassigned,
+  assignGuest, unassignGuest, getUnassigned, getTableMeals,
 } from '../controllers/tables.controller';
 
 const router = Router();
@@ -10,6 +10,7 @@ const router = Router();
 // Public (all authenticated users can view tables)
 router.get('/',                getTables);
 router.get('/unassigned',      requireCouple, getUnassigned);
+router.get('/:id/meals',       requireCouple, getTableMeals);
 
 // Couple-only mutations
 router.post('/',               requireCouple, createTable);

@@ -32,7 +32,6 @@ export async function getAllTables(weddingId: number): Promise<WeddingTableWithG
             'plus_count', COALESCE(g.plus_count, 0),
             'rsvp_status', COALESCE(g.rsvp_status, 'PENDING'),
             'number_of_guests', GREATEST(COALESCE(g.number_of_guests, 1), 1),
-
             'effective_party_size',
             CASE
               WHEN g.rsvp_status = 'COMING'
@@ -80,6 +79,20 @@ export async function getAllTables(weddingId: number): Promise<WeddingTableWithG
     [weddingId]
   );
 
+  return rows;
+}
+
+export async function getCoupleTableMeals(coupleId: string, tableId: string) {
+  const { rows } = await pool.query(
+    `SELECT GREATEST(g.number_of_guests - g.vegetarian_count - g.vegan_count, 0)::int AS regular_count,
+            g.vegetarian_count, g.vegan_count, g.dish_notes
+     FROM tables t
+     JOIN guests couple ON couple.wedding_id = t.wedding_id AND couple.id = $1 AND couple.role = 'couple'
+     JOIN guests g ON g.wedding_id = t.wedding_id AND g.table_number = t.table_number AND g.role = 'guest'
+     WHERE t.id = $2
+     ORDER BY g.id`,
+    [coupleId, tableId],
+  );
   return rows;
 }
 // ─── Create table ────────────────────────────────────────────

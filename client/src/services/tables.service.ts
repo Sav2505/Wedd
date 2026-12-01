@@ -1,5 +1,6 @@
 import api from './api';
 import { ApiResponse, UnassignedGuest, WeddingTableWithGuests } from '../types/domain';
+import type { TableMealGuest } from '../utils/tableMealSummary';
 
 function toFiniteNumber(value: unknown, fallback: number): number {
   const n = Number(value);
@@ -35,6 +36,12 @@ export async function getAllTables(weddingId: number | null): Promise<WeddingTab
   }
 
   return data.data.map(normalizeTable);
+}
+
+export async function getTableMeals(tableId: string): Promise<TableMealGuest[]> {
+  const { data } = await api.get<ApiResponse<TableMealGuest[]>>(`/tables/${tableId}/meals`);
+  if (!data.success || !data.data) throw new Error(data.message ?? 'שגיאה בטעינת סיכום מנות');
+  return data.data;
 }
 
 export async function createTable(payload: {

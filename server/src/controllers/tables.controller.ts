@@ -104,3 +104,13 @@ export async function getUnassigned(req: Request, res: Response, next: NextFunct
     next(err);
   }
 }
+
+export async function getTableMeals(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const coupleId = (req as Request & { coupleId: string }).coupleId;
+    const meals = await tablesService.getCoupleTableMeals(coupleId, req.params.id);
+    res.json({ success: true, data: meals });
+  } catch (err) {
+    next(err);
+  }
+}

@@ -16,6 +16,12 @@
 
 ---
 
+## Venue Check-in (Existing Database)
+
+Apply `migration_034_venue_checkin.sql` separately before deploying; do not rerun the seed. Set `VENUE_LINK_SECRET` on the server to a stable, random secret of at least 32 bytes. Changing it invalidates existing venue links.
+
+---
+
 ## WhatsApp Message History (Existing Database)
 
 Before deploying message history, apply `migration_033_message_sent_at.sql` to the existing database (after migrations 021 and 032). It is safe to rerun. Do not rerun the full migration or seed; older send dates remain estimates.

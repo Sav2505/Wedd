@@ -16,7 +16,6 @@ import { getEffectivePartySize } from '../utils/effectiveAttendance';
 import { useWeddingId } from '../hooks/useWeddingId';
 import { useWeddingInfo } from '../hooks/useWeddingInfo';
 
-const ENTRANCE_POSITION_STORAGE_KEY = 'wedding.floorPlan.entrancePosition';
 const MIN_TABLE_SCALE_FACTOR = 0.5;
 const MAX_TABLE_SCALE_FACTOR = 1.3;
 
@@ -38,12 +37,7 @@ export default function SeatingTab() {
   const tableScaleFactor = clampTableScaleFactor(info?.table_scale_factor ?? 1);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const storedEntrance = window.localStorage.getItem(ENTRANCE_POSITION_STORAGE_KEY);
-      if (storedEntrance === 'right' || storedEntrance === 'left' || storedEntrance === 'bottom') {
-        setEntrancePosition(storedEntrance);
-      }
-    }
+    setEntrancePosition(info?.entrance_position ?? 'bottom');
 
     const fetchData = async () => {
       if (!weddingId || !info) return;

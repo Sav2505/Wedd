@@ -11,6 +11,7 @@ import PrivacyPage from './pages/legal/PrivacyPage';
 import ContactPage from './pages/legal/ContactPage';
 import DeleteAccountPage from './pages/legal/DeleteAccountPage.tsx';
 import RefundPolicyPage from './pages/legal/RefundPolicyPage.tsx';
+import VenueSeatingPage from './pages/VenueSeatingPage';
 
 export default function App() {
   const isAuthenticated = useAppSelector((s) => s.auth.isAuthenticated);
@@ -36,6 +37,7 @@ export default function App() {
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/delete-account" element={<DeleteAccountPage />} />
       <Route path="/refunds" element={<RefundPolicyPage />} />
+      <Route path="/venue" element={<VenueSeatingPage />} />
       <Route
         path="/*"
         element={isAuthenticated && !hasGuestParams ? HomeLayout : <Navigate to={loginRedirect} replace />}

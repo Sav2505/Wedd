@@ -129,6 +129,7 @@ export interface WeddingInfo {
   message: string | null;
   hero_image_url: string | null;
   stage_label: string | null;
+  entrance_position: 'right' | 'bottom' | 'left' | null;
   table_scale_factor: number;
   whatsapp_owner_confirmed: boolean;
   updated_at: string;

@@ -41,6 +41,7 @@ import {
 import { getEffectivePartySize, getEffectivePlusCount } from '../../utils/effectiveAttendance';
 import { filterSeatingGuests, getSeatingGuestGroups, type SeatingGuestGroup } from '../../utils/seatingGuestGroups';
 import { getTableMealSummary, type TableMealGuest } from '../../utils/tableMealSummary';
+import VenueShareDialog from '../../components/VenueShareDialog';
 
 const STAGE_LABEL_STORAGE_KEY = 'wedding.floorPlan.stageLabel';
 const ENTRANCE_POSITION_STORAGE_KEY = 'wedding.floorPlan.entrancePosition';
@@ -126,11 +127,7 @@ export default function SeatingEditor() {
         const stored = window.localStorage.getItem(STAGE_LABEL_STORAGE_KEY);
         return stored?.trim() ? stored : 'חופה';
     });
-    const [entrancePosition, setEntrancePosition] = useState<'right' | 'bottom' | 'left'>(() => {
-        if (typeof window === 'undefined') return 'bottom';
-        const stored = window.localStorage.getItem(ENTRANCE_POSITION_STORAGE_KEY);
-        return stored === 'right' || stored === 'left' || stored === 'bottom' ? stored : 'bottom';
-    });
+    const [entrancePosition, setEntrancePosition] = useState<'right' | 'bottom' | 'left'>('bottom');
     const [isPublishedTables, setIsPublishedTables] = useState(false);
     const [isSavingPublish, setIsSavingPublish] = useState(false);
     const [tableScaleFactor, setTableScaleFactor] = useState(DEFAULT_TABLE_SCALE_FACTOR);
@@ -160,6 +157,7 @@ export default function SeatingEditor() {
         if (!info) return;
         setIsPublishedTables(info.is_tables_published);
         setTableScaleFactor(clampTableScaleFactor(info.table_scale_factor ?? DEFAULT_TABLE_SCALE_FACTOR));
+        setEntrancePosition(info.entrance_position ?? 'bottom');
 
         if (!info.stage_label?.trim()) return;
         setStageLabel(info.stage_label);
@@ -338,10 +336,17 @@ export default function SeatingEditor() {
         }
     }
 
-    function handleEntrancePositionChange(value: 'right' | 'bottom' | 'left') {
+    async function handleEntrancePositionChange(value: 'right' | 'bottom' | 'left') {
+        if (!weddingId) return;
+        const previous = entrancePosition;
         setEntrancePosition(value);
-        if (typeof window === 'undefined') return;
-        window.localStorage.setItem(ENTRANCE_POSITION_STORAGE_KEY, value);
+        try {
+            await updateWeddingInfo({ entrance_position: value }, weddingId);
+            window.localStorage.setItem(ENTRANCE_POSITION_STORAGE_KEY, value);
+        } catch {
+            setEntrancePosition(previous);
+            setError('שגיאה בשמירת מיקום הכניסה');
+        }
     }
 
     async function persistTableScale(nextScale: number, previousScale: number) {
@@ -629,6 +634,7 @@ export default function SeatingEditor() {
                 >
                     הוסף שולחן
                 </Button>
+                <VenueShareDialog />
 
                 <Box sx={{ display: 'flex', gap: 1, mt: 0.5, mb: 0.5, alignItems: 'center' }}>
                     {unassignedCount > 0 && (

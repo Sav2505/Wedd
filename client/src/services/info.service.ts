@@ -45,6 +45,7 @@ export type WeddingInfoUpdate = Partial<
     | 'notes'
     | 'message'
     | 'stage_label'
+    | 'entrance_position'
     | 'is_tables_published'
     | 'whatsapp_owner_confirmed'
     | 'table_scale_factor'

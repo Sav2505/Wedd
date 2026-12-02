@@ -14,12 +14,17 @@ import { getVenueSnapshot, updateVenueCheckin, type VenueGuest, type VenueSnapsh
 
 const rsvpLabels = { COMING: 'אישרו הגעה', PENDING: 'ממתינים לתשובה', NOT_COMING: 'סימנו שלא יגיעו' };
 
-function GuestRow({ guest, onSave, saving }: { guest: VenueGuest; onSave: (guest: VenueGuest, count: number) => void; saving: boolean }) {
+function GuestRow({ guest, onSave, onSelectTable, saving }: { guest: VenueGuest; onSave: (guest: VenueGuest, count: number) => void; onSelectTable: (tableNumber: number) => void; saving: boolean }) {
   const [count, setCount] = useState(guest.arrived_count);
   const [edited, setEdited] = useState(false);
+  const editVersion = useRef(guest.version);
   useEffect(() => { if (!edited) setCount(guest.arrived_count); }, [guest.arrived_count, edited]);
   const expected = getEffectivePartySize(guest);
-  const save = (next: number) => { setEdited(false); onSave(guest, next); };
+  const changeCount = (next: number) => {
+    if (!edited) editVersion.current = guest.version;
+    setCount(next); setEdited(true);
+  };
+  const save = (next: number, version = guest.version) => { setEdited(false); onSave({ ...guest, version }, next); };
 
   return <Box sx={{ py: 1.5, borderBottom: '1px solid #e6e9e6' }}>
     <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
@@ -29,6 +34,7 @@ function GuestRow({ guest, onSave, saving }: { guest: VenueGuest; onSave: (guest
           {guest.table_number == null ? 'ללא שולחן' : `שולחן ${guest.table_number}`}
           {guest.group_name ? ` · ${guest.group_name}` : ''} · {rsvpLabels[guest.rsvp_status] ?? 'ממתינים לתשובה'} · צפויים {expected}
         </Typography>
+        {guest.table_number != null && <Button size="small" sx={{ p: 0, minWidth: 0 }} onClick={() => onSelectTable(guest.table_number!)}>הצגת השולחן במפה</Button>}
         {(guest.vegetarian_count > 0 || guest.vegan_count > 0 || guest.dish_notes) && <Typography variant="body2" sx={{ color: '#815c36', mt: 0.4, overflowWrap: 'anywhere' }}>
           {guest.vegetarian_count > 0 ? `צמחוני ${guest.vegetarian_count} ` : ''}
           {guest.vegan_count > 0 ? `טבעוני ${guest.vegan_count} ` : ''}
@@ -38,13 +44,13 @@ function GuestRow({ guest, onSave, saving }: { guest: VenueGuest; onSave: (guest
       <Chip size="small" label={`הגיעו ${guest.arrived_count}`} sx={{ bgcolor: guest.arrived_count ? '#ddf0e5' : '#f0f2ef', color: guest.arrived_count ? '#226241' : '#53615a', fontWeight: 700 }} />
     </Box>
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap', mt: 1 }}>
-      <Tooltip title="הפחתת מספר המגיעים"><span><IconButton size="small" aria-label={`הפחתת מספר המגיעים עבור ${guest.full_name}`} disabled={saving || count <= 0} onClick={() => { setCount(count - 1); setEdited(true); }}><RemoveIcon /></IconButton></span></Tooltip>
+      <Tooltip title="הפחתת מספר המגיעים"><span><IconButton size="small" aria-label={`הפחתת מספר המגיעים עבור ${guest.full_name}`} disabled={saving || count <= 0} onClick={() => changeCount(count - 1)}><RemoveIcon /></IconButton></span></Tooltip>
       <TextField size="small" type="number" value={count} disabled={saving} onChange={event => {
         const next = Number(event.target.value);
-        if (Number.isInteger(next) && next >= 0 && next <= 100) { setCount(next); setEdited(true); }
+        if (Number.isInteger(next) && next >= 0 && next <= 100) changeCount(next);
       }} inputProps={{ min: 0, max: 100, 'aria-label': `מספר שהגיעו עבור ${guest.full_name}`, style: { textAlign: 'center' } }} sx={{ width: 70 }} />
-      <Tooltip title="הגדלת מספר המגיעים"><span><IconButton size="small" aria-label={`הגדלת מספר המגיעים עבור ${guest.full_name}`} disabled={saving || count >= 100} onClick={() => { setCount(count + 1); setEdited(true); }}><AddIcon /></IconButton></span></Tooltip>
-      <Button size="small" variant="contained" disableElevation disabled={saving || count === guest.arrived_count} onClick={() => save(count)} startIcon={<CheckIcon />} sx={{ bgcolor: '#236649' }}>שמירה</Button>
+      <Tooltip title="הגדלת מספר המגיעים"><span><IconButton size="small" aria-label={`הגדלת מספר המגיעים עבור ${guest.full_name}`} disabled={saving || count >= 100} onClick={() => changeCount(count + 1)}><AddIcon /></IconButton></span></Tooltip>
+      <Button size="small" variant="contained" disableElevation disabled={saving || (!edited && count === guest.arrived_count)} onClick={() => save(count, editVersion.current)} startIcon={<CheckIcon />} sx={{ bgcolor: '#236649' }}>שמירה</Button>
       {expected > 0 && <Button size="small" disabled={saving || guest.arrived_count === expected} onClick={() => { setCount(expected); save(expected); }}>כולם הגיעו</Button>}
       {count > expected && <Typography variant="caption" color="warning.main">יותר מהכמות הצפויה</Typography>}
     </Box>
@@ -112,6 +118,7 @@ export default function VenueSeatingPage() {
   const tableExpected = tableGuests.reduce((sum, guest) => sum + getEffectivePartySize(guest), 0);
   const tableVegetarian = tableGuests.filter(guest => guest.rsvp_status !== 'NOT_COMING').reduce((sum, guest) => sum + guest.vegetarian_count, 0);
   const tableVegan = tableGuests.filter(guest => guest.rsvp_status !== 'NOT_COMING').reduce((sum, guest) => sum + guest.vegan_count, 0);
+  const tableRegular = tableGuests.filter(guest => guest.rsvp_status !== 'NOT_COMING').reduce((sum, guest) => sum + Math.max(0, guest.number_of_guests - guest.vegetarian_count - guest.vegan_count), 0);
 
   return <Box dir="rtl" sx={{ minHeight: '100vh', bgcolor: '#f4f6f3', color: '#202e29', pb: 5 }}>
     <Box sx={{ bgcolor: '#173e32', color: 'white', py: 2, px: { xs: 2, md: 4 } }}>
@@ -156,11 +163,14 @@ export default function VenueSeatingPage() {
             </Box>
             {selectedTable && <Box sx={{ bgcolor: '#f2f6f2', p: 1.5, mt: 1, borderRadius: 1 }}>
               <Typography variant="body2"><PlaceOutlinedIcon sx={{ fontSize: 16, verticalAlign: 'middle', ml: 0.5 }} />צפויים {tableExpected} / {selectedTable.capacity} מקומות · הגיעו {tableGuests.reduce((sum, guest) => sum + guest.arrived_count, 0)}</Typography>
-              <Typography variant="body2" sx={{ mt: 0.5 }}><RestaurantOutlinedIcon sx={{ fontSize: 16, verticalAlign: 'middle', ml: 0.5 }} />מנות מתוכננות: רגיל {Math.max(0, tableExpected - tableVegetarian - tableVegan)} · צמחוני {tableVegetarian} · טבעוני {tableVegan}</Typography>
+              <Typography variant="body2" sx={{ mt: 0.5 }}><RestaurantOutlinedIcon sx={{ fontSize: 16, verticalAlign: 'middle', ml: 0.5 }} />מנות לפי נתוני המוזמנים: רגיל {tableRegular} · צמחוני {tableVegetarian} · טבעוני {tableVegan}</Typography>
             </Box>}
             <Divider sx={{ mt: 1.5 }} />
             <Box sx={{ maxHeight: { lg: '70vh' }, overflowY: 'auto' }}>
-              {filtered.map(guest => <GuestRow key={guest.id} guest={guest} onSave={(target, count) => void save(target, count)} saving={savingId === guest.id} />)}
+              {filtered.map(guest => <GuestRow key={guest.id} guest={guest} onSave={(target, count) => void save(target, count)} onSelectTable={tableNumber => {
+                const table = tables.find(item => item.table_number === tableNumber);
+                if (table) { setSelectedTableId(table.id); setSearch(''); setTab(0); }
+              }} saving={savingId === guest.id} />)}
               {!filtered.length && <Typography color="text.secondary" sx={{ py: 3 }}>לא נמצאו מוזמנים</Typography>}
             </Box>
           </Paper>

@@ -20,8 +20,8 @@ export function signVenueLink(id: string): string {
 export function verifyVenueLink(token: string): string | null {
   const parts = token.split('.');
   if (parts.length !== 2 || !/^[A-Za-z0-9_-]{43}$/.test(parts[0]) || !/^[A-Za-z0-9_-]{43}$/.test(parts[1])) return null;
-  const expected = Buffer.from(signVenueLink(parts[0]).split('.')[1], 'base64url');
-  const actual = Buffer.from(parts[1], 'base64url');
+  const expected = Buffer.from(signVenueLink(parts[0]).split('.')[1]);
+  const actual = Buffer.from(parts[1]);
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
   return parts[0];
 }

@@ -89,6 +89,9 @@
 \echo '==> Running migration_033_message_sent_at.sql...'
 \i migration_033_message_sent_at.sql
 
+\echo '==> Running migration_034_venue_checkin.sql...'
+\i migration_034_venue_checkin.sql
+
 \echo '==> Running seed.sql...'
 \i seed.sql
 

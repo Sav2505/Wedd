@@ -22,6 +22,7 @@ import BudgetAnalytics from './tasks/BudgetAnalytics';
 import { getEffectivePartySize } from '../../utils/effectiveAttendance';
 import GuestGiftsTable from './tasks/GuestsGiftsTable';
 import { useWeddingInfo } from '../../hooks/useWeddingInfo';
+import { getGroupMessageSchedule } from '../../services/weddingMessageSchedule.service';
 
 // ─── Dialog mode ─────────────────────────────────────────────
 
@@ -34,6 +35,7 @@ const AVG_GIFT_KEY = 'wedding_avg_gift';
 export default function TaskManagementPage() {
   const [tasks, setTasks] = useState<WeddingTask[]>([]);
   const [guestCount, setGuestCount] = useState(0);
+  const [invitationRoundStarted, setInvitationRoundStarted] = useState(false);
   const [avgGift, setAvgGiftState] = useState<number>(() => {
     const stored = localStorage.getItem(AVG_GIFT_KEY);
     return stored ? Number(stored) : 450;
@@ -64,10 +66,15 @@ export default function TaskManagementPage() {
     if (!info?.id) return;
 
     try {
-      const [fetchedTasks, fetchedGuests] = await Promise.all([
+      const [fetchedTasks, fetchedGuests, schedule] = await Promise.all([
         getTasks(info.id),
         getGuests('', info?.id).catch(() => [] as Awaited<ReturnType<typeof getGuests>>),
+        getGroupMessageSchedule(info.id).catch(() => null),
       ]);
+
+      setInvitationRoundStarted(Boolean(schedule?.schedules.some(
+        row => row.template_name === 'wedding_confirmation' && ['processing', 'completed', 'paused_error'].includes(row.status),
+      )));
 
       setGuests(fetchedGuests);
 
@@ -211,7 +218,7 @@ export default function TaskManagementPage() {
         <>
           {/* ─── Summary Cards ─── */}
           <Box data-tour-anchor="tasks-summary">
-            <TaskSummaryCards tasks={tasks} guests={guests} guestCount={guestCount} avgGift={avgGift} onAvgGiftChange={handleAvgGiftChange} />
+            <TaskSummaryCards tasks={tasks} guests={guests} guestCount={guestCount} confirmedCount={confirmedCount} avgGift={avgGift} invitationRoundStarted={invitationRoundStarted} onAvgGiftChange={handleAvgGiftChange} />
           </Box>
 
           {/* ─── Tasks Table ─── */}

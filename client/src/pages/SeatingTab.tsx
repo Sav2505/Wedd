@@ -89,7 +89,7 @@ export default function SeatingTab() {
               מפת הושבה
             </Typography>
             <Typography variant="body2" sx={{ color: '#A08070', mt: 0.25 }}>
-              {isTablesPublished ? `לחץ על שולחנך כדי לראות את יושביו` : 'סידורי ההושבה טרם הושלמו'}
+              {isTablesPublished ? `לחץ על שולחנך כדי לראות את יושביו` : 'פרטי ההושבה עדיין לא זמינים'}
             </Typography>
           </Box>
 
@@ -202,7 +202,7 @@ export default function SeatingTab() {
                     position: 'relative',
                   }}
                 >
-                  סידורי ההושבה עדיין לא פורסמו
+                  מפת ההושבה עדיין לא פורסמה
                 </Typography>
 
                 {/* badge */}
@@ -228,7 +228,7 @@ export default function SeatingTab() {
                       letterSpacing: 0.3,
                     }}
                   >
-                    עובדים על זה באהבה 💛
+                      עובדים על זה עד הרגע האחרון 💛
                   </Typography>
                 </Box>
 
@@ -243,8 +243,8 @@ export default function SeatingTab() {
                     position: 'relative',
                   }}
                 >
-                  החתן והכלה עדיין מסדרים את השולחנות 💛<br />
-                  מיקום שולחנך יופיע כאן ברגע שהשולחנות יסודרו :)
+                  החתן והכלה עובדים על סידורי ההושבה עד הרגע האחרון.<br />
+                  אם פרטי השולחן שלך לא יופיעו כאן, אפשר לקבל אותם בכניסה מהדיילת 💛
                 </Typography>
               </Box>
             </motion.div>

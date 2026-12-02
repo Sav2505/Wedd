@@ -119,6 +119,7 @@ function GiftAmountCell({
 }
 
 type SortDirection = 'asc' | 'desc';
+type SortField = 'name' | 'gift';
 type GiftKind = 'מזומן' | "צ'ק" | 'ביט' | 'פייבוקס' | 'העברה בנקאית' | 'אחר';
 
 const GIFT_KIND_OPTIONS: GiftKind[] = ['מזומן', "צ'ק", 'ביט', 'פייבוקס', 'העברה בנקאית', 'אחר'];
@@ -198,13 +199,14 @@ function GiftKindCell({
 
 export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGiftKind }: Props) {
     const [search, setSearch] = useState('');
+    const [sortField, setSortField] = useState<SortField>('name');
     const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(PAGINATION_ROWS[0]);
 
     useEffect(() => {
         setPage(0);
-    }, [search, sortDirection]);
+    }, [search, sortField, sortDirection]);
 
     const totalGifts = useMemo(
         () =>
@@ -240,19 +242,24 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
             : guests;
 
         return [...filtered].sort((a, b) => {
-            const nameA = `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim();
-            const nameB = `${b.first_name ?? ''} ${b.last_name ?? ''}`.trim();
-            const cmp = nameA.localeCompare(nameB, 'he');
+            const cmp = sortField === 'gift'
+                ? Number(a.gift_amount ?? 0) - Number(b.gift_amount ?? 0)
+                : `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim().localeCompare(`${b.first_name ?? ''} ${b.last_name ?? ''}`.trim(), 'he');
             return sortDirection === 'asc' ? cmp : -cmp;
         });
-    }, [guests, search, sortDirection]);
+    }, [guests, search, sortField, sortDirection]);
 
     const paginatedGuests = useMemo(
         () => filteredSortedGuests.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage),
         [filteredSortedGuests, page, rowsPerPage]
     );
 
-    function toggleSort() {
+    function toggleSort(field: SortField) {
+        if (field !== sortField) {
+            setSortField(field);
+            setSortDirection('asc');
+            return;
+        }
         setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     }
 
@@ -340,9 +347,9 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                             <TableRow sx={{ bgcolor: 'rgba(201,168,76,0.08)' }}>
                                 <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }}>
                                     <TableSortLabel
-                                        active
+                                        active={sortField === 'name'}
                                         direction={sortDirection}
-                                        onClick={toggleSort}
+                                        onClick={() => toggleSort('name')}
                                         sx={{
                                             '& .MuiTableSortLabel-icon': { color: '#9A7833 !important' },
                                         }}
@@ -353,7 +360,16 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                                 <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }}>טלפון</TableCell>
                                 <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }}>צד</TableCell>
                                 <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }} align="center">מס' אורחים</TableCell>
-                                <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }} align="center">סכום מתנה</TableCell>
+                                <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }} align="center">
+                                    <TableSortLabel
+                                        active={sortField === 'gift'}
+                                        direction={sortDirection}
+                                        onClick={() => toggleSort('gift')}
+                                        sx={{ '& .MuiTableSortLabel-icon': { color: '#9A7833 !important' } }}
+                                    >
+                                        סכום מתנה
+                                    </TableSortLabel>
+                                </TableCell>
                                 <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }} align="center">סוג תשלום</TableCell>
                             </TableRow>
                         </TableHead>

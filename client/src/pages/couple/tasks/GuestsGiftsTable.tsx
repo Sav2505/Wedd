@@ -3,6 +3,9 @@ import {
     Box,
     Chip,
     CircularProgress,
+    Dialog,
+    DialogContent,
+    DialogTitle,
     InputAdornment,
     MenuItem,
     Table,
@@ -199,6 +202,7 @@ function GiftKindCell({
 
 export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGiftKind }: Props) {
     const [search, setSearch] = useState('');
+    const [selectedGiftKind, setSelectedGiftKind] = useState<string | null>(null);
     const [sortField, setSortField] = useState<SortField>('name');
     const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
     const [page, setPage] = useState(0);
@@ -231,6 +235,16 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
 
         return Object.entries(summary).filter(([, amount]) => amount > 0);
     }, [guests]);
+
+    const selectedKindGuests = useMemo(
+        () => selectedGiftKind
+            ? guests
+                .filter((guest) => guest.gift_kind === selectedGiftKind && Number(guest.gift_amount ?? 0) > 0)
+                .sort((a, b) => `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim().localeCompare(`${b.first_name ?? ''} ${b.last_name ?? ''}`.trim(), 'he'))
+            : [],
+        [guests, selectedGiftKind]
+    );
+    const selectedKindTotal = selectedKindGuests.reduce((sum, guest) => sum + Number(guest.gift_amount ?? 0), 0);
 
     const filteredSortedGuests = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -274,7 +288,7 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                         display: 'flex',
                         flexWrap: 'wrap',
                         gap: 1,
-                        justifyContent: 'flex-end',
+                        justifyContent: 'flex-start',
                         alignItems: 'center',
                     }}
                 >
@@ -282,10 +296,14 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                         <Chip
                             key={kind}
                             label={`${kind}: ${fmt(amount)}`}
+                            clickable
+                            onClick={() => setSelectedGiftKind(kind)}
+                            aria-label={`הצגת האורחים ששילמו ב${kind}, ${fmt(amount)}`}
                             sx={{
                                 fontWeight: 700,
                                 bgcolor: 'rgba(201,168,76,0.12)',
                                 color: '#6E5424',
+                                cursor: 'pointer',
                             }}
                         />
                     ))}
@@ -432,6 +450,56 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                     overflowX: 'hidden',
                 }}
             />
+
+            <Dialog
+                open={selectedGiftKind !== null}
+                onClose={() => setSelectedGiftKind(null)}
+                fullWidth
+                maxWidth="sm"
+                dir="rtl"
+                aria-labelledby="gift-kind-dialog-title"
+                PaperProps={{ sx: { borderRadius: 2, bgcolor: '#FCFAF7', m: { xs: 1.5, sm: 4 } } }}
+            >
+                <DialogTitle
+                    id="gift-kind-dialog-title"
+                    sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1, fontFamily: "'Frank Ruhl Libre', serif", color: '#73552B', fontWeight: 700 }}
+                >
+                    <span>מתנות: {selectedGiftKind}</span>
+                    <IconButton aria-label="סגירה" onClick={() => setSelectedGiftKind(null)} size="small">
+                        <CloseIcon />
+                    </IconButton>
+                </DialogTitle>
+                <DialogContent dividers sx={{ px: { xs: 1.5, sm: 2.5 }, pb: 2.5 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 1.5, flexWrap: 'wrap' }}>
+                        <Typography variant="body2" color="text.secondary">
+                            {selectedKindGuests.length} אורחים
+                        </Typography>
+                        <Typography variant="subtitle1" sx={{ color: '#6E5424', fontWeight: 800 }}>
+                            סה״כ {fmt(selectedKindTotal)}
+                        </Typography>
+                    </Box>
+                    <TableContainer sx={{ maxHeight: 420, border: '1px solid rgba(201,168,76,0.2)', borderRadius: 1 }}>
+                        <Table size="small" stickyHeader>
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }}>שם</TableCell>
+                                    <TableCell align="center" sx={{ fontWeight: 700, bgcolor: '#FFFCF5', whiteSpace: 'nowrap' }}>כמות אורחים</TableCell>
+                                    <TableCell align="center" sx={{ fontWeight: 700, bgcolor: '#FFFCF5', whiteSpace: 'nowrap' }}>מתנה</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {selectedKindGuests.map((guest) => (
+                                    <TableRow key={guest.id} hover>
+                                        <TableCell sx={{ fontWeight: 600 }}>{guest.first_name} {guest.last_name}</TableCell>
+                                        <TableCell align="center">{guest.number_of_guests}</TableCell>
+                                        <TableCell align="center" sx={{ fontWeight: 700 }}>{fmt(Number(guest.gift_amount ?? 0))}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                </DialogContent>
+            </Dialog>
         </Box>
     );
 }

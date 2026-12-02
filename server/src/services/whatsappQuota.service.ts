@@ -49,7 +49,11 @@ export async function completeWhatsAppQuotaReservation(
   const result = await client.query(
     `UPDATE whatsapp_quota_reservations
      SET status = $2, whatsapp_message_id = $3, completed_at = NOW()
-     WHERE id = $1 AND status = 'reserved'`,
+     WHERE id = $1 AND (
+       status = 'reserved'
+       OR ($2 = 'accepted' AND status IN ('unknown', 'rejected'))
+       OR (status = $2 AND whatsapp_message_id IS NOT DISTINCT FROM $3)
+     )`,
     [reservationId, status, messageId ?? null],
   );
   if (result.rowCount !== 1) {

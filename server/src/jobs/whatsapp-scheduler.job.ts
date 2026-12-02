@@ -548,10 +548,12 @@ async function processGroupSchedule(row: GroupScheduleRow, wedding: WeddingInfoR
     );
     return;
   }
+  let failureDetail: string | null = null;
   for (const delivery of deliveries) {
     const guest = delivery.guest;
     let attempted = false;
     let logId: number | undefined;
+    let acceptedMessageId: string | undefined;
     try {
       const currentGuest = await pool.query<{ phone: string; whatsapp_owner_confirmed: boolean; eligible: boolean }>(
         `SELECT g.phone, wi.whatsapp_owner_confirmed,
@@ -605,37 +607,42 @@ async function processGroupSchedule(row: GroupScheduleRow, wedding: WeddingInfoR
             : undefined,
         });
         attempted = true;
-        const result = await sendTemplateMessageWithRetry({ to: guest.phone, templateName: row.template_name, languageCode: 'he', components }, 1, delivery.quota_reservation_id);
+        const result = await sendTemplateMessageWithRetry({ to: guest.phone, templateName: row.template_name, languageCode: 'he', components }, 3, delivery.quota_reservation_id);
+        acceptedMessageId = result.messageId;
         await markLogSent(pending.id, result.messageId);
       }
       await pool.query(`UPDATE wedding_whatsapp_group_deliveries SET status = 'sent', updated_at = NOW() WHERE id = $1`, [delivery.id]);
       await sleep(INTERVAL_MS);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'שגיאה בשליחת ההודעה';
+      if (logId && acceptedMessageId) {
+        try {
+          await markLogSent(logId, acceptedMessageId);
+          await pool.query(`UPDATE wedding_whatsapp_group_deliveries SET status = 'sent', updated_at = NOW() WHERE id = $1`, [delivery.id]);
+          await sleep(INTERVAL_MS);
+          continue;
+        } catch {
+          // Keep the accepted message in an uncertain state if its log cannot be persisted.
+        }
+      }
       if (!attempted) await completeWhatsAppQuotaReservation(delivery.quota_reservation_id, 'rejected').catch(() => undefined);
-      if (logId && error instanceof WhatsAppApiError && error.statusCode && error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408) {
+      const rejected = error instanceof WhatsAppApiError && error.statusCode !== undefined &&
+        error.statusCode >= 400 && error.statusCode < 500 && error.statusCode !== 408;
+      if (logId && (!attempted || rejected)) {
         await markLogFailed(logId, message);
       }
       await pool.query(
         `UPDATE wedding_whatsapp_group_deliveries SET status = $2, error_message = $3, updated_at = NOW() WHERE id = $1`,
-        [delivery.id, attempted ? 'unknown' : 'failed', message],
+        [delivery.id, attempted && !rejected ? 'unknown' : 'failed', message],
       );
-      await pool.query(
-        `UPDATE wedding_whatsapp_group_schedule SET status = $2, status_detail = $3, updated_at = NOW() WHERE id = $1`,
-        [row.id, 'paused_error', message],
-      );
-      await pool.query(
-        `UPDATE whatsapp_quota_reservations SET status = 'rejected', completed_at = NOW()
-         WHERE status = 'reserved' AND id IN (
-           SELECT quota_reservation_id FROM wedding_whatsapp_group_deliveries WHERE schedule_id = $1 AND status = 'pending'
-         )`,
-        [row.id],
-      );
-      return;
+      failureDetail ??= message;
     }
   }
   if (deliveries.length) {
-    await pool.query(`UPDATE wedding_whatsapp_group_schedule SET status = 'completed', updated_at = NOW() WHERE id = $1`, [row.id]);
+    await pool.query(
+      `UPDATE wedding_whatsapp_group_schedule SET status = $2, status_detail = $3, updated_at = NOW() WHERE id = $1`,
+      [row.id, failureDetail ? 'paused_error' : 'completed', failureDetail],
+    );
   }
 }
 

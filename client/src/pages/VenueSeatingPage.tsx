@@ -15,14 +15,14 @@ import { getVenueSnapshot, updateVenueCheckin, type VenueGuest, type VenueSnapsh
 const rsvpLabels = { COMING: 'אישרו הגעה', PENDING: 'ממתינים לתשובה', NOT_COMING: 'סימנו שלא יגיעו' };
 
 function GuestRow({ guest, onSave, onSelectTable, saving }: { guest: VenueGuest; onSave: (guest: VenueGuest, count: number) => void; onSelectTable: (tableNumber: number) => void; saving: boolean }) {
-  const [count, setCount] = useState(guest.arrived_count);
+  const [draftCount, setDraftCount] = useState(guest.arrived_count);
   const [edited, setEdited] = useState(false);
   const editVersion = useRef(guest.version);
-  useEffect(() => { if (!edited) setCount(guest.arrived_count); }, [guest.arrived_count, edited]);
+  const count = edited ? draftCount : guest.arrived_count;
   const expected = getEffectivePartySize(guest);
   const changeCount = (next: number) => {
     if (!edited) editVersion.current = guest.version;
-    setCount(next); setEdited(true);
+    setDraftCount(next); setEdited(true);
   };
   const save = (next: number, version = guest.version) => { setEdited(false); onSave({ ...guest, version }, next); };
 
@@ -51,7 +51,7 @@ function GuestRow({ guest, onSave, onSelectTable, saving }: { guest: VenueGuest;
       }} inputProps={{ min: 0, max: 100, 'aria-label': `מספר שהגיעו עבור ${guest.full_name}`, style: { textAlign: 'center' } }} sx={{ width: 70 }} />
       <Tooltip title="הגדלת מספר המגיעים"><span><IconButton size="small" aria-label={`הגדלת מספר המגיעים עבור ${guest.full_name}`} disabled={saving || count >= 100} onClick={() => changeCount(count + 1)}><AddIcon /></IconButton></span></Tooltip>
       <Button size="small" variant="contained" disableElevation disabled={saving || (!edited && count === guest.arrived_count)} onClick={() => save(count, editVersion.current)} startIcon={<CheckIcon />} sx={{ bgcolor: '#236649' }}>שמירה</Button>
-      {expected > 0 && <Button size="small" disabled={saving || guest.arrived_count === expected} onClick={() => { setCount(expected); save(expected); }}>כולם הגיעו</Button>}
+      {expected > 0 && <Button size="small" disabled={saving || guest.arrived_count === expected} onClick={() => save(expected)}>כולם הגיעו</Button>}
       {count > expected && <Typography variant="caption" color="warning.main">יותר מהכמות הצפויה</Typography>}
     </Box>
   </Box>;
@@ -71,7 +71,7 @@ export default function VenueSeatingPage() {
 
   const refresh = useCallback(async () => {
     const request = ++requestId.current;
-    if (!token) { setError('הקישור לאולם אינו תקין. בקשו קישור חדש מבעלי האירוע.'); return; }
+    if (!token) return;
     try {
       const next = await getVenueSnapshot(token);
       if (request !== requestId.current) return;
@@ -85,11 +85,11 @@ export default function VenueSeatingPage() {
   }, [token]);
 
   useEffect(() => {
-    void refresh();
+    const initial = window.setTimeout(() => void refresh(), 0);
     const interval = window.setInterval(() => void refresh(), 15000);
     const onFocus = () => void refresh();
     window.addEventListener('focus', onFocus);
-    return () => { window.clearInterval(interval); window.removeEventListener('focus', onFocus); requestId.current += 1; };
+    return () => { window.clearTimeout(initial); window.clearInterval(interval); window.removeEventListener('focus', onFocus); requestId.current += 1; };
   }, [refresh]);
 
   async function save(guest: VenueGuest, count: number) {
@@ -106,6 +106,7 @@ export default function VenueSeatingPage() {
   }
 
   const guests = snapshot?.guests ?? [];
+  const visibleError = token ? error : 'הקישור לאולם אינו תקין. בקשו קישור חדש מבעלי האירוע.';
   const tables = snapshot?.tables ?? [];
   const selectedTable = tables.find(table => table.id === selectedTableId);
   const mapTables = tables.map(table => ({ ...table, guests: guests.filter(guest => guest.table_number === table.table_number) }));
@@ -134,9 +135,9 @@ export default function VenueSeatingPage() {
       </Box>
     </Box>
     <Box sx={{ maxWidth: 1400, mx: 'auto', px: { xs: 2, md: 4 }, pt: 2 }}>
-      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}{snapshot && ' הנתונים המוצגים עשויים להיות ישנים.'}</Alert>}
+      {visibleError && <Alert severity="error" sx={{ mb: 2 }}>{visibleError}{snapshot && ' הנתונים המוצגים עשויים להיות ישנים.'}</Alert>}
       {notice && <Alert severity={notice.includes('עודכנה') ? 'success' : 'warning'} onClose={() => setNotice('')} sx={{ mb: 2 }}>{notice}</Alert>}
-      {!snapshot && !error && <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}><CircularProgress /></Box>}
+      {!snapshot && !visibleError && <Box sx={{ display: 'flex', justifyContent: 'center', p: 6 }}><CircularProgress /></Box>}
       {snapshot && <>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
           <Typography variant="body2" color="text.secondary">{updatedAt ? `עודכן לאחרונה ${updatedAt.toLocaleTimeString('he-IL')}` : ''} · {tables.length} שולחנות · {guests.length} רשומות מוזמנים</Typography>

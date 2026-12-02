@@ -72,6 +72,18 @@ test('completes only an existing reserved quota entry', async () => {
   assert.deepEqual(calls, [['42', 'accepted', 'wamid.1']]);
 });
 
+test('records provider acceptance when a reservation was concurrently marked uncertain or rejected', async () => {
+  let sql = '';
+  const client = {
+    query: async (query: string) => {
+      sql = query;
+      return { rowCount: 1 };
+    },
+  } as unknown as Parameters<typeof completeWhatsAppQuotaReservation>[3];
+  await completeWhatsAppQuotaReservation('42', 'accepted', 'wamid.1', client);
+  assert.match(sql, /status IN \('unknown', 'rejected'\)/);
+});
+
 test('reserves an entire group or none of it', async () => {
   const originalConnect = pool.connect;
   const originalLimit = process.env.WHATSAPP_DAILY_MESSAGE_LIMIT;

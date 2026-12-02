@@ -33,12 +33,10 @@ export default function SeatingTab() {
   const [error, setError] = useState<string | null>(null);
   const [dialogTable, setDialogTable] = useState<WeddingTableWithGuests | null>(null);
   const [stageLabel, setStageLabel] = useState('חופה');
-  const [entrancePosition, setEntrancePosition] = useState<'right' | 'bottom' | 'left'>('bottom');
+  const entrancePosition = info?.entrance_position ?? 'bottom';
   const tableScaleFactor = clampTableScaleFactor(info?.table_scale_factor ?? 1);
 
   useEffect(() => {
-    setEntrancePosition(info?.entrance_position ?? 'bottom');
-
     const fetchData = async () => {
       if (!weddingId || !info) return;
 

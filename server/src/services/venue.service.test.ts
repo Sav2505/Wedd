@@ -8,8 +8,10 @@ import venueRouter from '../routes/venue.routes';
 process.env.VENUE_LINK_SECRET = 'test-secret-with-at-least-32-bytes';
 
 test('venue link routes are limited to the couple', () => {
-  for (const method of ['post', 'delete']) {
-    const route = venueRouter.stack.find(layer => layer.route?.path === '/link' && layer.route.methods[method])?.route;
+  const routes = venueRouter.stack.filter(layer => layer.route?.path === '/link');
+  assert.equal(routes.length, 2);
+  for (const layer of routes) {
+    const route = layer.route;
     assert.ok(route);
     assert.equal(route.stack[0].name, 'requireCouple');
   }
@@ -86,7 +88,7 @@ test('check-in validates counts and uses event, active link and version', async 
 
 test('stale check-in versions return a conflict', async () => {
   const original = pool.query;
-  pool.query = (async () => ({ rows: [] })) as typeof pool.query;
+  pool.query = (async (_sql: string, _values: unknown[]) => ({ rows: [] })) as typeof pool.query;
   try {
     await assert.rejects(updateCheckin(7, 'link', 'guest', 1, 3), (error: Error & { statusCode?: number }) => error.statusCode === 409);
   } finally { pool.query = original; }

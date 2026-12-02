@@ -23,6 +23,7 @@ import { getEffectivePartySize } from '../../utils/effectiveAttendance';
 import GuestGiftsTable from './tasks/GuestsGiftsTable';
 import { useWeddingInfo } from '../../hooks/useWeddingInfo';
 import { getGroupMessageSchedule } from '../../services/weddingMessageSchedule.service';
+import { getMessageDeliveryHistory } from '../../services/messageDeliveryHistory.service';
 
 // ─── Dialog mode ─────────────────────────────────────────────
 
@@ -66,15 +67,18 @@ export default function TaskManagementPage() {
     if (!info?.id) return;
 
     try {
-      const [fetchedTasks, fetchedGuests, schedule] = await Promise.all([
+      const [fetchedTasks, fetchedGuests, schedule, messageHistory] = await Promise.all([
         getTasks(info.id),
         getGuests('', info?.id).catch(() => [] as Awaited<ReturnType<typeof getGuests>>),
         getGroupMessageSchedule(info.id).catch(() => null),
+        getMessageDeliveryHistory(info.id).catch(() => null),
       ]);
 
-      setInvitationRoundStarted(Boolean(schedule?.schedules.some(
-        row => row.template_name === 'wedding_confirmation' && ['processing', 'completed', 'paused_error'].includes(row.status),
-      )));
+      setInvitationRoundStarted(Boolean(
+        schedule?.schedules.some(
+          row => row.template_name === 'wedding_confirmation' && ['processing', 'completed', 'paused_error'].includes(row.status),
+        ) || messageHistory?.deliveries.some(delivery => delivery.message_key === 'wedding_confirmation'),
+      ));
 
       setGuests(fetchedGuests);
 

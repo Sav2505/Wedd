@@ -128,6 +128,7 @@ export default function SeatingEditor() {
         return stored?.trim() ? stored : 'חופה';
     });
     const [entrancePosition, setEntrancePosition] = useState<'right' | 'bottom' | 'left'>('bottom');
+    const [entranceSaved, setEntranceSaved] = useState(false);
     const [isPublishedTables, setIsPublishedTables] = useState(false);
     const [isSavingPublish, setIsSavingPublish] = useState(false);
     const [tableScaleFactor, setTableScaleFactor] = useState(DEFAULT_TABLE_SCALE_FACTOR);
@@ -343,6 +344,7 @@ export default function SeatingEditor() {
         try {
             await updateWeddingInfo({ entrance_position: value }, weddingId);
             window.localStorage.setItem(ENTRANCE_POSITION_STORAGE_KEY, value);
+            setEntranceSaved(true);
         } catch {
             setEntrancePosition(previous);
             setError('שגיאה בשמירת מיקום הכניסה');
@@ -600,6 +602,13 @@ export default function SeatingEditor() {
                     {error}
                 </Alert>
             )}
+            {info && !info.entrance_position && !entranceSaved && (() => {
+                const previous = window.localStorage.getItem(ENTRANCE_POSITION_STORAGE_KEY);
+                if (previous !== 'left' && previous !== 'right') return null;
+                return <Alert severity="info" sx={{ mb: 2 }} action={<Button size="small" onClick={() => void handleEntrancePositionChange(previous)}>שמירת המיקום הקודם</Button>}>
+                    בדפדפן זה נמצא מיקום כניסה קודם ({previous === 'left' ? 'שמאל' : 'ימין'}). אשרו אותו לאירוע זה או בחרו מיקום אחר במפה.
+                </Alert>;
+            })()}
 
             {/* ── Toolbar ─────────────────────────────────────── */}
             <Box sx={{

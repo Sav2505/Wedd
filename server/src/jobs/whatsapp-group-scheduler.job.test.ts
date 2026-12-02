@@ -41,7 +41,7 @@ test('a group is paused without sending when the whole group does not fit the qu
     updates.push({ sql, values });
     if (sql.includes('JOIN wedding_message_schedule s')) return { rows: [wedding] };
     if (sql.includes('FROM wedding_whatsapp_group_schedule WHERE status')) return { rows: [{
-      id: '1', wedding_id: 12, guest_group_id: 'group-1', template_name: 'wedding_reminder', scheduled_at: new Date(),
+      id: '1', wedding_id: 12, guest_group_id: 'group-1', template_name: 'wedding_reminder', scheduled_at: DateTime.now().setZone('Asia/Jerusalem').minus({ minutes: 5 }).toJSDate(),
     }] };
     return { rows: [] };
   }) as unknown as typeof pool.query;

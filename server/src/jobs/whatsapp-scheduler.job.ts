@@ -529,7 +529,7 @@ async function processGroupSchedule(row: GroupScheduleRow, wedding: WeddingInfoR
     );
     return;
   }
-  if (now.diff(scheduledAt, 'minutes').minutes > 1 ||
+  if (!scheduledAt.hasSame(now, 'day') ||
       (row.template_name !== 'wedding_post_thanks' && now.startOf('day') > weddingDay) ||
       (row.template_name === 'wedding_post_thanks' && now.startOf('day') <= weddingDay)) {
     await pool.query(

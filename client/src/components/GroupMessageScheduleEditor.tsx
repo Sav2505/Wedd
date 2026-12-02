@@ -204,7 +204,12 @@ export default function GroupMessageScheduleEditor({ weddingId, weddingDate, onA
           {data.groups.map((group) => <FormControlLabel key={group.group_id ?? 'ungrouped'} label={`${group.name} (${countFor(group)})`}
             control={<Checkbox checked={excluded.includes(group.group_id)} disabled={templateLocked || lockedIds.includes(group.group_id) || saving || assigned.includes(group.group_id)} onChange={(event) => setExcluded((current) => event.target.checked ? [...current, group.group_id] : current.filter((id) => id !== group.group_id))} />} />)}
         </Stack>
-        {missing.length > 0 && <Alert severity="info">טרם שובצו או הוחרגו: {missing.map((group) => group.name).join(', ')}</Alert>}
+        {missing.length > 0 && <Alert severity="info" action={
+          <Button color="inherit" size="small" disabled={templateLocked || saving || missing.some((group) => lockedIds.includes(group.group_id))}
+            onClick={() => setExcluded((current) => [...new Set([...current, ...missing.map((group) => group.group_id)])])}>
+            החרגת כולן
+          </Button>
+        }>טרם שובצו או הוחרגו: {missing.map((group) => group.name).join(', ')}</Alert>}
         {oversized.length > 0 && <Alert severity="error">יש לחלק קבוצות עם יותר מ־250 רשומות: {oversized.map((group) => group.name).join(', ')}</Alert>}
         {slotsMissingDate && <Alert severity="info">בחר תאריך ושעה לכל מועד שאליו שויכה קבוצה.</Alert>}
         {slotsOutOfRange && <Alert severity="error">יש לבחור תאריכים מהיום ואילך, ולא אחרי שבוע מתאריך האירוע. בהודעות שאינן תודה, המועד מוגבל ליום האירוע.</Alert>}

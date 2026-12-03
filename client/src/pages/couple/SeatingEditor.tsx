@@ -136,6 +136,7 @@ export default function SeatingEditor() {
     const [showGrid, setShowGrid] = useState(true);
 
     // ── Editable copy of selected table fields ──
+    const [editNum, setEditNum] = useState('');
     const [editLabel, setEditLabel] = useState('');
     const [editCap, setEditCap] = useState(10);
     const [guestToAdd, setGuestToAdd] = useState<UnassignedGuest | null>(null);
@@ -202,6 +203,7 @@ export default function SeatingEditor() {
     useEffect(() => {
         const t = tables.find(t => t.id === selectedId);
         if (t) {
+            setEditNum(String(t.table_number));
             setEditLabel(t.label ?? '');
             setEditCap(t.capacity);
         }
@@ -279,15 +281,8 @@ export default function SeatingEditor() {
         return `${guest.full_name}${attendance} · ${guest.group_name || 'ללא קבוצה'}`;
     }
 
-    function nextTableNumber(): number {
-        const used = new Set(tables.map(t => t.table_number));
-        let n = 1;
-        while (used.has(n)) n++;
-        return n;
-    }
-
     function openAddDialog() {
-        setNewNum(String(nextTableNumber()));
+        setNewNum('');
         setNewCap(10);
         setNewLabel('');
         setNewShape('round');
@@ -405,7 +400,7 @@ export default function SeatingEditor() {
 
     async function handleAddTable() {
         const num = Number(newNum);
-        if (!Number.isInteger(num) || num < 1) return;
+        if (!Number.isInteger(num) || num < 1 || num > 2147483647) return;
         if (tables.some(t => t.table_number === num)) {
             setError('מספר שולחן זה כבר קיים. בחר מספר אחר.');
             return;
@@ -443,14 +438,16 @@ export default function SeatingEditor() {
 
     async function handleSaveDetails() {
         if (!selectedId) return;
+        const num = Number(editNum);
+        if (!Number.isInteger(num) || num < 1 || num > 2147483647 || tables.some(t => t.id !== selectedId && t.table_number === num)) return;
         setIsSaving(true);
         try {
-            await updateTable(selectedId, { label: editLabel.trim() || null, capacity: editCap });
+            await updateTable(selectedId, { table_number: num, label: editLabel.trim() || null, capacity: editCap });
             setTables(prev => prev.map(t =>
-                t.id === selectedId ? { ...t, label: editLabel.trim() || null, capacity: editCap } : t,
+                t.id === selectedId ? { ...t, table_number: num, label: editLabel.trim() || null, capacity: editCap } : t,
             ));
-        } catch {
-            setError('שגיאה בשמירת פרטי שולחן');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'שגיאה בשמירת פרטי שולחן');
         } finally {
             setIsSaving(false);
         }
@@ -591,9 +588,12 @@ export default function SeatingEditor() {
         tables.filter(t => t.guests.some(g => g.rsvp_status === 'NOT_COMING')).map(t => t.id)
     );
     const parsedNewTableNumber = Number(newNum);
-    const isNewTableNumberInvalid = !Number.isInteger(parsedNewTableNumber) || parsedNewTableNumber < 1;
+    const isNewTableNumberInvalid = !Number.isInteger(parsedNewTableNumber) || parsedNewTableNumber < 1 || parsedNewTableNumber > 2147483647;
     const isDuplicateTableNumber =
         !isNewTableNumberInvalid && tables.some(t => t.table_number === parsedNewTableNumber);
+    const parsedEditTableNumber = Number(editNum);
+    const isEditTableNumberInvalid = !Number.isInteger(parsedEditTableNumber) || parsedEditTableNumber < 1 || parsedEditTableNumber > 2147483647;
+    const isDuplicateEditTableNumber = !isEditTableNumberInvalid && tables.some(t => t.id !== selectedId && t.table_number === parsedEditTableNumber);
 
     return (
         <Box sx={{ p: { xs: 1.5, sm: 2.5 } }}>
@@ -992,6 +992,17 @@ export default function SeatingEditor() {
                                 {/* Label + Capacity row */}
                                 <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                                     <TextField
+                                        label="מספר שולחן"
+                                        type="number"
+                                        value={editNum}
+                                        onChange={e => setEditNum(e.target.value)}
+                                        size="small"
+                                        inputProps={{ min: 1, max: 2147483647, step: 1 }}
+                                        error={isDuplicateEditTableNumber || (editNum !== '' && isEditTableNumberInvalid)}
+                                        helperText={isDuplicateEditTableNumber ? 'מספר שולחן זה כבר קיים בסקיצה' : editNum !== '' && isEditTableNumberInvalid ? 'יש להזין מספר שלם וחיובי' : undefined}
+                                        sx={{ flex: '1 1 120px' }}
+                                    />
+                                    <TextField
                                         label="שם השולחן (אופציונלי)"
                                         value={editLabel}
                                         onChange={e => setEditLabel(e.target.value)}
@@ -1020,7 +1031,7 @@ export default function SeatingEditor() {
                                         variant="outlined"
                                         size="small"
                                         onClick={handleSaveDetails}
-                                        disabled={isSaving}
+                                        disabled={isSaving || isEditTableNumberInvalid || isDuplicateEditTableNumber}
                                         sx={{ borderColor: 'rgba(201,168,76,0.5)', color: '#9A7833', fontWeight: 600 }}
                                     >
                                         שמור
@@ -1445,9 +1456,9 @@ export default function SeatingEditor() {
                         value={newNum}
                         onChange={e => setNewNum(e.target.value)}
                         size="small"
-                        inputProps={{ min: 1, max: 999 }}
-                        error={isDuplicateTableNumber}
-                        helperText={isDuplicateTableNumber ? 'מספר שולחן זה כבר קיים בסקיצה' : undefined}
+                        inputProps={{ min: 1, max: 2147483647, step: 1 }}
+                        error={isDuplicateTableNumber || (newNum !== '' && isNewTableNumberInvalid)}
+                        helperText={isDuplicateTableNumber ? 'מספר שולחן זה כבר קיים בסקיצה' : newNum !== '' && isNewTableNumberInvalid ? 'יש להזין מספר שלם וחיובי' : undefined}
                         fullWidth
                         autoFocus
                     />

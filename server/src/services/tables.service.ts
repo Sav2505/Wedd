@@ -2,6 +2,20 @@ import { pool } from '../db/pool';
 import { Guest, WeddingTable, WeddingTableWithGuests } from '../types';
 import { createError } from '../middleware/errorHandler';
 
+function validateTableNumber(value: unknown): asserts value is number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 2147483647) {
+    throw createError('מספר השולחן חייב להיות מספר שלם וחיובי', 400);
+  }
+}
+
+function handleTableNumberConflict(error: unknown): never {
+  if (typeof error === 'object' && error !== null && 'code' in error && error.code === '23505'
+    && 'constraint' in error && error.constraint === 'uq_table_number') {
+    throw createError('מספר שולחן זה כבר קיים. בחר מספר אחר.', 409);
+  }
+  throw error;
+}
+
 // ─── Get all tables (with assigned guests) ───────────────────
 
 export async function getAllTablesAll(): Promise<WeddingTableWithGuests[]> {
@@ -107,12 +121,17 @@ export async function createTable(
   orientation: 'h' | 'v' | null = null,
   weddingId: number,
 ): Promise<WeddingTableWithGuests> {
-  const { rows } = await pool.query<WeddingTable>(`
-    INSERT INTO tables (table_number, label, capacity, pos_x, pos_y, shape, orientation, wedding_id)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-    RETURNING *
-  `, [tableNumber, label, capacity, posX, posY, shape, orientation, weddingId]);
-  return { ...rows[0], guests: [] };
+  validateTableNumber(tableNumber);
+  try {
+    const { rows } = await pool.query<WeddingTable>(`
+      INSERT INTO tables (table_number, label, capacity, pos_x, pos_y, shape, orientation, wedding_id)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING *
+    `, [tableNumber, label, capacity, posX, posY, shape, orientation, weddingId]);
+    return { ...rows[0], guests: [] };
+  } catch (error) {
+    return handleTableNumberConflict(error);
+  }
 }
 
 // ─── Update table metadata ───────────────────────────────────
@@ -135,22 +154,7 @@ export async function updateTable(
   const values: unknown[] = [];
   let idx = 1;
 
-  // If changing table_number, verify new number isn't taken
-  if (data.table_number !== undefined) {
-    const { rows: old } = await pool.query<{ table_number: number }>(
-      'SELECT table_number FROM tables WHERE id = $1', [id],
-    );
-    if (old.length === 0) throw createError('שולחן לא נמצא', 404);
-    const oldNum = old[0].table_number;
-
-    if (oldNum !== data.table_number) {
-      // Re-assign guests to new number
-      await pool.query(
-        'UPDATE guests SET table_number = $1 WHERE table_number = $2 AND role = $3',
-        [data.table_number, oldNum, 'guest'],
-      );
-    }
-  }
+  if (data.table_number !== undefined) validateTableNumber(data.table_number);
 
   for (const key of allowed) {
     if (key in data && data[key] !== undefined) {
@@ -162,12 +166,38 @@ export async function updateTable(
   if (sets.length === 0) throw new Error('אין שדות לעדכון');
   values.push(id);
 
-  const { rows } = await pool.query<WeddingTable>(
-    `UPDATE tables SET ${sets.join(', ')} WHERE id = $${idx} RETURNING *`,
-    values,
-  );
-  if (rows.length === 0) throw createError('שולחן לא נמצא', 404);
-  return rows[0];
+  if (data.table_number === undefined) {
+    const { rows } = await pool.query<WeddingTable>(
+      `UPDATE tables SET ${sets.join(', ')} WHERE id = $${idx} RETURNING *`, values,
+    );
+    if (rows.length === 0) throw createError('שולחן לא נמצא', 404);
+    return rows[0];
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: old } = await client.query<{ table_number: number; wedding_id: number }>(
+      'SELECT table_number, wedding_id FROM tables WHERE id = $1 FOR UPDATE', [id],
+    );
+    if (old.length === 0) throw createError('שולחן לא נמצא', 404);
+    const { rows } = await client.query<WeddingTable>(
+      `UPDATE tables SET ${sets.join(', ')} WHERE id = $${idx} RETURNING *`, values,
+    );
+    if (old[0].table_number !== data.table_number) {
+      await client.query(
+        'UPDATE guests SET table_number = $1 WHERE table_number = $2 AND wedding_id = $3 AND role = $4',
+        [data.table_number, old[0].table_number, old[0].wedding_id, 'guest'],
+      );
+    }
+    await client.query('COMMIT');
+    return rows[0];
+  } catch (error) {
+    await client.query('ROLLBACK');
+    return handleTableNumberConflict(error);
+  } finally {
+    client.release();
+  }
 }
 
 // ─── Delete table ─────────────────────────────────────────────

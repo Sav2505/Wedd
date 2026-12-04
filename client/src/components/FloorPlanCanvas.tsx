@@ -2,7 +2,10 @@ import React, { useRef } from 'react';
 import { Box, Typography } from '@mui/material';
 import { WeddingTableWithGuests } from '../types/domain';
 import { getEffectivePartySize } from '../utils/effectiveAttendance';
-import { FLOOR_PLAN_GRID_STEP, snapToFloorPlanGrid } from '../utils/floorPlanGrid';
+import {
+  FLOOR_PLAN_BOTTOM_PADDING, FLOOR_PLAN_GRID_STEP, FLOOR_PLAN_LEFT_PADDING,
+  floorPlanDisplayX, floorPlanDisplayY, snapToFloorPlanGrid,
+} from '../utils/floorPlanGrid';
 
 // ─── Types ───────────────────────────────────────────────────
 
@@ -90,16 +93,16 @@ export default function FloorPlanCanvas({
     const onMove = (me: PointerEvent) => {
       if (!containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
-      const dx = ((me.clientX - startCx) / rect.width) * 100;
-      const dy = ((me.clientY - startCy) / rect.height) * 100;
+      const dx = ((me.clientX - startCx) / rect.width) * (100 + FLOOR_PLAN_LEFT_PADDING);
+      const dy = ((me.clientY - startCy) / rect.height) * (100 + FLOOR_PLAN_BOTTOM_PADDING);
       const deltaStartX = table.shape === 'rect' ? table.orientation === 'v' ? 1 : -3 : -2;
       const deltaEndX = table.shape === 'rect' ? table.orientation === 'v' ? -8 : 5 : 3;
       const scaleBias = (1 - tableScale) * 6;
       const verticalBias = scaleBias * 0.65;
-      const minX = -4 - deltaStartX - scaleBias;
+      const minX = -4 - deltaStartX - scaleBias - FLOOR_PLAN_GRID_STEP;
       const maxX = 85 + deltaEndX + scaleBias;
       const minY = clamp(14 - verticalBias, 8, 20);
-      const maxY = clamp(87 + verticalBias, 78, 92);
+      const maxY = clamp(87 + verticalBias, 78, 92) + FLOOR_PLAN_GRID_STEP;
 
       if (Math.abs(dx) > 0.8 || Math.abs(dy) > 0.8) {
         hasMoved = true;
@@ -116,8 +119,8 @@ export default function FloorPlanCanvas({
         latestY = clamp(startPosY + dy, minY, maxY);
       }
 
-      el.style.left = `${latestX}%`;
-      el.style.top = `${latestY}%`;
+      el.style.left = `${floorPlanDisplayX(latestX)}%`;
+      el.style.top = `${floorPlanDisplayY(latestY)}%`;
     };
 
     const cleanup = () => {
@@ -158,7 +161,7 @@ export default function FloorPlanCanvas({
       ? { right: 6, top: '50%', transform: 'translateY(-50%)' }
       : entrancePosition === 'left'
         ? { left: 6, top: '50%', transform: 'translateY(-50%)' }
-        : { bottom: 5, left: '50%', transform: 'translateX(-50%)' };
+        : { bottom: 5, left: `${floorPlanDisplayX(50)}%`, transform: 'translateX(-50%)' };
 
   const entranceLineSx =
     entrancePosition === 'bottom'
@@ -179,7 +182,7 @@ export default function FloorPlanCanvas({
       sx={{
         position: 'relative',
         width: '100%',
-        aspectRatio: '8/7',
+        aspectRatio: `8 / ${7 * (100 + FLOOR_PLAN_BOTTOM_PADDING) / 100}`,
         borderRadius: 1.5,
         overflow: 'hidden',
         background: 'linear-gradient(145deg, #FDFAF3 0%, #F9EDD8 55%, #F3E4C6 100%)',
@@ -203,14 +206,14 @@ export default function FloorPlanCanvas({
         <Box sx={{
           position: 'absolute', inset: 0, pointerEvents: 'none',
           backgroundImage: 'linear-gradient(to right, rgba(154,120,51,0.25) 1px, transparent 1px), linear-gradient(to bottom, rgba(154,120,51,0.25) 1px, transparent 1px)',
-          backgroundSize: `${FLOOR_PLAN_GRID_STEP}% ${FLOOR_PLAN_GRID_STEP}%`,
+          backgroundSize: `${FLOOR_PLAN_GRID_STEP / (100 + FLOOR_PLAN_LEFT_PADDING) * 100}% ${FLOOR_PLAN_GRID_STEP / (100 + FLOOR_PLAN_BOTTOM_PADDING) * 100}%`,
         }} />
       )}
 
       {/* ── Stage / חופה ── */}
       <Box sx={{
-        position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)',
-        width: '26%', py: 0.8,
+        position: 'absolute', top: 0, left: `${floorPlanDisplayX(50)}%`, transform: 'translateX(-50%)',
+        width: `${26 / (100 + FLOOR_PLAN_LEFT_PADDING) * 100}%`, py: 0.8,
         background: 'linear-gradient(160deg, rgba(201,168,76,0.22), rgba(224,201,122,0.10))',
         border: '1.5px solid rgba(201,168,76,0.45)', borderTop: 'none',
         borderRadius: '0 0 12px 12px',
@@ -244,7 +247,7 @@ export default function FloorPlanCanvas({
       {/* Ambient vertical dividers */}
       {[22, 78].map(x => (
         <Box key={x} sx={{
-          position: 'absolute', top: 0, bottom: 0, left: `${x}%`, width: '1px',
+          position: 'absolute', top: 0, bottom: 0, left: `${floorPlanDisplayX(x)}%`, width: '1px',
           background: 'linear-gradient(to bottom, transparent 5%, rgba(201,168,76,0.08) 30%, rgba(201,168,76,0.08) 70%, transparent 95%)',
           pointerEvents: 'none',
         }} />
@@ -269,7 +272,7 @@ export default function FloorPlanCanvas({
             title={table.label?.trim() || `שולחן ${table.table_number}`}
             onPointerDown={(e) => handlePointerDown(e, table)}
             onClick={() => { if (!didDragRef.current) onSelectTable?.(table.id); }}
-            style={{ left: `${safeLeft}%`, top: `${safeTop}%` }}
+            style={{ left: `${floorPlanDisplayX(safeLeft)}%`, top: `${floorPlanDisplayY(safeTop)}%` }}
             sx={{
               position: 'absolute',
               transform: `translate(-50%, -50%) scale(${tableScale})`,

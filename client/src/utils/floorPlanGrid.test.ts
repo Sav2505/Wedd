@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { snapToFloorPlanGrid } from './floorPlanGrid';
+import { floorPlanDisplayX, floorPlanDisplayY, snapToFloorPlanGrid } from './floorPlanGrid';
 
 describe('floor plan grid snapping', () => {
     it('snaps positions to the nearest grid line', () => {
@@ -12,5 +12,13 @@ describe('floor plan grid snapping', () => {
         expect(snapToFloorPlanGrid(100, -2, 88)).toBe(85);
         expect(snapToFloorPlanGrid(13, 14, 87)).toBe(15);
         expect(snapToFloorPlanGrid(89, 14, 87)).toBe(85);
+    });
+
+    it('adds a usable grid position on the left and bottom without changing saved coordinates', () => {
+        expect(snapToFloorPlanGrid(-20, -7, 88)).toBe(-5);
+        expect(snapToFloorPlanGrid(100, 14, 92)).toBe(90);
+        expect(floorPlanDisplayX(-5)).toBeGreaterThan(0);
+        expect(floorPlanDisplayX(0) - floorPlanDisplayX(-5)).toBeCloseTo(500 / 115);
+        expect(floorPlanDisplayY(90) - floorPlanDisplayY(85)).toBeCloseTo(500 / 105);
     });
 });

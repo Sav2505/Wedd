@@ -161,7 +161,7 @@ export default function FloorPlanCanvas({
       ? { right: 6, top: '50%', transform: 'translateY(-50%)' }
       : entrancePosition === 'left'
         ? { left: 6, top: '50%', transform: 'translateY(-50%)' }
-        : { bottom: 5, left: `${floorPlanDisplayX(50)}%`, transform: 'translateX(-50%)' };
+        : { bottom: 5, left: 0, right: 0, width: 'fit-content', margin: 'auto' };
 
   const entranceLineSx =
     entrancePosition === 'bottom'
@@ -212,7 +212,7 @@ export default function FloorPlanCanvas({
 
       {/* ── Stage / חופה ── */}
       <Box sx={{
-        position: 'absolute', top: 0, left: `${floorPlanDisplayX(50)}%`, transform: 'translateX(-50%)',
+        position: 'absolute', top: 0, left: 0, right: 0, margin: 'auto',
         width: `${26 / (100 + FLOOR_PLAN_LEFT_PADDING) * 100}%`, py: 0.8,
         background: 'linear-gradient(160deg, rgba(201,168,76,0.22), rgba(224,201,122,0.10))',
         border: '1.5px solid rgba(201,168,76,0.45)', borderTop: 'none',

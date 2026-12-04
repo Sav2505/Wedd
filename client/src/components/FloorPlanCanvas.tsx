@@ -464,7 +464,7 @@ export default function FloorPlanCanvas({
             {!isOwn && table.capacity > 0 && (
               <Typography sx={{
                 fontSize: 'clamp(0.425rem, 1vw, 0.46rem)',
-                color: isWarning ? 'rgba(163,57,47,0.75)' : 'rgba(154,120,51,0.65)',
+                color: isWarning ? '#8F2D25' : '#70551F',
                 lineHeight: 1,
               }}>
                 {table.guests.reduce((s, g) => s + getEffectivePartySize(g), 0)}/{table.capacity}

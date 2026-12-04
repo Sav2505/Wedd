@@ -344,6 +344,12 @@ export default function InfoTab({ demoInfo, hideRegisterCta = false }: Props) {
 
       {/* Map buttons */}
       <GoldCard delay={0.2} sx={{ mb: 2 }}>
+        <Typography
+          variant="caption"
+          sx={{ fontSize: compactDemo ? '12px' : '14px', color: '#A08070', display: 'block', fontWeight: 700, mb: 1.5 }}
+        >
+          ניווט והגעה
+        </Typography>
         <MapButtons info={resolvedInfo} />
         {!compactDemo && (
           <Box component="section" aria-labelledby="ride-coordination-title" sx={{ mt: 1.75, pt: 1.5, borderTop: '1px solid rgba(201,168,76,0.2)' }}>

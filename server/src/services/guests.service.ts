@@ -1,6 +1,7 @@
 import { pool } from '../db/pool';
 import { createError } from '../middleware/errorHandler';
 import { GuestGroup, ManagedGuest, RsvpStatus } from '../types';
+import { sendRsvpNotification } from './rsvpNotification.service';
 
 export interface GuestRsvpDetails {
   id: string;
@@ -422,9 +423,18 @@ export async function updateGuestRsvpById(
       ? 'vegan'
       : payload.vegetarian_count === 0 && payload.vegan_count === 0 ? 'regular' : null;
 
-  const { rows } = await pool.query<GuestRsvpDetails>(
+  const { rows } = await pool.query<GuestRsvpDetails & {
+    previous_status: RsvpStatus | null;
+    previous_count: number | null;
+    wedding_id: number;
+    full_name: string;
+  }>(
     `
-      UPDATE guests
+      WITH previous AS (
+        SELECT id, rsvp_status, number_of_guests, wedding_id, full_name
+        FROM guests WHERE id = $3 AND role = 'guest' FOR UPDATE
+      )
+      UPDATE guests AS g
       SET
         rsvp_status = $1,
         number_of_guests = $2,
@@ -433,19 +443,40 @@ export async function updateGuestRsvpById(
         requested_dish_type = $6,
         dish_notes = $7,
         rsvp_updated_at = NOW()
-      WHERE id = $3
-        AND role = 'guest'
-      RETURNING id, rsvp_status, number_of_guests, rsvp_updated_at,
-        vegetarian_count, vegan_count,
-        GREATEST(number_of_guests - vegetarian_count - vegan_count, 0)::int AS regular_count,
-        requested_dish_type, dish_notes
+      FROM previous
+      WHERE g.id = previous.id
+      RETURNING g.id, g.rsvp_status, g.number_of_guests, g.rsvp_updated_at,
+        g.vegetarian_count, g.vegan_count,
+        GREATEST(g.number_of_guests - g.vegetarian_count - g.vegan_count, 0)::int AS regular_count,
+        g.requested_dish_type, g.dish_notes,
+        previous.rsvp_status AS previous_status, previous.number_of_guests AS previous_count,
+        previous.wedding_id, previous.full_name
     `,
     [payload.rsvp_status, payload.number_of_guests, guestId, payload.vegetarian_count, payload.vegan_count,
       legacyDishType, payload.dish_notes ?? null],
   );
 
   if (rows.length === 0) throw createError('אורח לא נמצא', 404);
-  return rows[0];
+  const { previous_status, previous_count, wedding_id, full_name, ...updated } = rows[0];
+  if (
+    wedding_id != null && full_name != null
+    && (updated.rsvp_status === 'COMING' || updated.rsvp_status === 'NOT_COMING')
+    && (previous_status !== updated.rsvp_status
+      || (updated.rsvp_status === 'COMING' && previous_count !== updated.number_of_guests))
+  ) {
+    const notification = {
+      weddingId: wedding_id,
+      guestName: full_name,
+      status: updated.rsvp_status,
+      guestCount: updated.number_of_guests,
+    };
+    setImmediate(() => {
+      void sendRsvpNotification(notification).catch(error => {
+        console.error('[RSVP notification] Failed to send notification:', error);
+      });
+    });
+  }
+  return updated;
 }
 
 function splitFirst(fullName: string): string {

@@ -9,7 +9,8 @@ import { FLOOR_PLAN_GRID_STEP, snapToFloorPlanGrid } from '../utils/floorPlanGri
 const TABLE_WIDTH = '38px';
 const TABLE_RECT_WIDTH = '78px';
 const TABLE_RECT_HEIGHT = '30px';
-const TABLE_JOINED_HEIGHT = '46px';
+const TABLE_JOINED_WIDTH = '38px';
+const TABLE_JOINED_HEIGHT = '72px';
 
 export interface FloorPlanCanvasProps {
   tables: WeddingTableWithGuests[];
@@ -272,14 +273,14 @@ export default function FloorPlanCanvas({
             sx={{
               position: 'absolute',
               transform: `translate(-50%, -50%) scale(${tableScale})`,
-              width: isRect ? (isPortrait ? `max(12%, ${TABLE_RECT_WIDTH})` : '5%') : `max(6%, ${TABLE_WIDTH})`,
+              width: isRect ? (isPortrait ? `max(12%, ${TABLE_RECT_WIDTH})` : '5%') : isJoined ? `max(7%, ${TABLE_JOINED_WIDTH})` : `max(6%, ${TABLE_WIDTH})`,
               height: isRect
                 ? (isPortrait ? '5%' : `max(12%, ${TABLE_RECT_WIDTH})`)
-                : isJoined ? `max(8%, ${TABLE_JOINED_HEIGHT})` : `max(6%, ${TABLE_WIDTH})`,
+                : isJoined ? `max(9.5%, ${TABLE_JOINED_HEIGHT})` : `max(6%, ${TABLE_WIDTH})`,
               minHeight: isRect
                 ? (isPortrait ? TABLE_RECT_HEIGHT : `max(5%, ${TABLE_RECT_WIDTH})`)
                 : isJoined ? TABLE_JOINED_HEIGHT : TABLE_WIDTH,
-              minWidth: isRect ? (isPortrait ? TABLE_RECT_WIDTH : `${TABLE_RECT_HEIGHT}`) : TABLE_WIDTH,
+              minWidth: isRect ? (isPortrait ? TABLE_RECT_WIDTH : `${TABLE_RECT_HEIGHT}`) : isJoined ? TABLE_JOINED_WIDTH : TABLE_WIDTH,
               // width: isRect ? (isPortrait ? `min(${TABLE_RECT_MIN_HEIGHT}px, 10%)` : `min(${TABLE_RECT_MIN_WIDTH}px, 20%)`) : `min(${TABLE_MIN_WIDTH}px, 10%)`,
               // height: isRect ? (isPortrait ? `min(${TABLE_RECT_MIN_WIDTH}px, 20%)` : `min(${TABLE_RECT_MIN_HEIGHT}px, 10%)`) : undefined,
               // minWidth: isRect ? (isPortrait ? 22 : `max(${TABLE_RECT_MIN_WIDTH}px, 20%)`) : `min(${TABLE_MIN_WIDTH}px, 10%)`,

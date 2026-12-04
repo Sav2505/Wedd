@@ -346,7 +346,7 @@ export default function InfoTab({ demoInfo, hideRegisterCta = false }: Props) {
       <GoldCard delay={0.2} sx={{ mb: 2 }}>
         <Typography
           variant="caption"
-          sx={{ fontSize: compactDemo ? '12px' : '14px', color: '#A08070', display: 'block', fontWeight: 700, mb: 1.5 }}
+          sx={{ fontSize: compactDemo ? '12px' : '14px', color: '#A08070', display: 'block', fontWeight: 500, mb: 1.5 }}
         >
           ניווט והגעה
         </Typography>

@@ -4,7 +4,7 @@ import { WeddingTableWithGuests } from '../types/domain';
 import { getEffectivePartySize } from '../utils/effectiveAttendance';
 import {
   FLOOR_PLAN_BOTTOM_PADDING, FLOOR_PLAN_GRID_STEP, FLOOR_PLAN_LEFT_PADDING,
-  floorPlanDisplayX, floorPlanDisplayY, snapToFloorPlanGrid,
+  floorPlanDisplayX, floorPlanDisplayY, floorPlanMinX, snapToFloorPlanGrid,
 } from '../utils/floorPlanGrid';
 
 // ─── Types ───────────────────────────────────────────────────
@@ -99,7 +99,7 @@ export default function FloorPlanCanvas({
       const deltaEndX = table.shape === 'rect' ? table.orientation === 'v' ? -8 : 5 : 3;
       const scaleBias = (1 - tableScale) * 6;
       const verticalBias = scaleBias * 0.65;
-      const minX = -4 - deltaStartX - scaleBias - FLOOR_PLAN_GRID_STEP;
+      const minX = floorPlanMinX(deltaStartX, scaleBias);
       const maxX = 85 + deltaEndX + scaleBias;
       const minY = clamp(14 - verticalBias, 8, 20);
       const maxY = clamp(87 + verticalBias, 78, 92) + FLOOR_PLAN_GRID_STEP;

@@ -72,6 +72,7 @@ export type WeddingInfoUpdate = Partial<
     | 'is_tables_published'
     | 'whatsapp_owner_confirmed'
     | 'table_scale_factor'
+    | 'floor_plan_elements'
     | 'bride_bit_url'
     | 'groom_bit_url'
     | 'bride_paybox_url'
@@ -88,11 +89,13 @@ export type WeddingInfoUpdate = Partial<
 export async function updateWeddingInfo(
   data: WeddingInfoUpdate,
   weddingId: number,
+  coupleId?: string,
 ): Promise<WeddingInfo> {
+  if ('floor_plan_elements' in data && !coupleId) throw createError('אין הרשאה לעדכון מפת ההושבה', 403);
   const allowed = [
     'bride_name', 'groom_name', 'wedding_date', 'wedding_time', 'wedding_canpoy_time',
     'venue_name', 'venue_address', 'venue_lat', 'venue_lng',
-    'dress_code', 'notes', 'message', 'stage_label', 'entrance_position', 'is_tables_published', 'whatsapp_owner_confirmed', 'table_scale_factor',
+    'dress_code', 'notes', 'message', 'stage_label', 'entrance_position', 'is_tables_published', 'whatsapp_owner_confirmed', 'table_scale_factor', 'floor_plan_elements',
     'bride_bit_url', 'groom_bit_url',
     'bride_paybox_url', 'groom_paybox_url',
   ] as const;
@@ -136,6 +139,23 @@ export async function updateWeddingInfo(
         value = clampTableScaleFactor(value);
       }
 
+      if (key === 'floor_plan_elements') {
+        if (!Array.isArray(value) || value.length > 100 || value.some(element =>
+          !element || typeof element !== 'object'
+          || typeof element.id !== 'string' || !/^[a-zA-Z0-9-]{1,64}$/.test(element.id)
+          || typeof element.name !== 'string' || !element.name.trim() || element.name.length > 40
+          || (element.shape !== 'square' && element.shape !== 'rect')
+          || typeof element.angle !== 'number' || !Number.isFinite(element.angle) || element.angle < 0 || element.angle >= 360
+          || typeof element.pos_x !== 'number' || !Number.isFinite(element.pos_x) || element.pos_x < -15 || element.pos_x > 100
+          || typeof element.pos_y !== 'number' || !Number.isFinite(element.pos_y) || element.pos_y < 0 || element.pos_y > 105
+        ) || new Set(value.map(element => element.id)).size !== value.length) {
+          throw createError('פרטי האלמנטים במפת ההושבה אינם תקינים', 400);
+        }
+        values.push(JSON.stringify(value.map(({ id, name, shape, angle, pos_x, pos_y }) => ({ id, name: name.trim(), shape, angle, pos_x, pos_y }))));
+        sets.push(`${key} = $${idx++}::jsonb`);
+        continue;
+      }
+
       sets.push(`${key} = $${idx++}`);
       values.push(value);
     }
@@ -146,8 +166,13 @@ export async function updateWeddingInfo(
   sets.push(`updated_at = NOW()`);
   values.push(weddingId); // WHERE id = $N — now the REAL wedding id, not a constant
 
+  const coupleScope = 'floor_plan_elements' in data
+    ? ` AND EXISTS (SELECT 1 FROM guests couple WHERE couple.id = $${idx + 1} AND couple.role = 'couple' AND couple.wedding_id = wedding_info.id)`
+    : '';
+  if (coupleScope) values.push(coupleId);
+
   const { rows } = await pool.query<WeddingInfo>(
-    `UPDATE wedding_info SET ${sets.join(', ')} WHERE id = $${idx} RETURNING *`,
+    `UPDATE wedding_info SET ${sets.join(', ')} WHERE id = $${idx}${coupleScope} RETURNING *`,
     values,
   );
 

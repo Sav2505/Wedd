@@ -75,6 +75,7 @@ CREATE TABLE IF NOT EXISTS wedding_info (
   is_tables_published BOOLEAN NOT NULL DEFAULT FALSE,
   whatsapp_owner_confirmed BOOLEAN NOT NULL DEFAULT FALSE,
   table_scale_factor DECIMAL(4,2) NOT NULL DEFAULT 1.00,
+  floor_plan_elements JSONB NOT NULL DEFAULT '[]'::jsonb,
   email TEXT DEFAULT NULL,
   bride_bit_url TEXT DEFAULT NULL,
   groom_bit_url TEXT DEFAULT NULL,

@@ -62,6 +62,7 @@ export async function updateInfo(req: Request, res: Response, next: NextFunction
     const updated = await infoService.updateWeddingInfo(
       updateData as infoService.WeddingInfoUpdate,
       weddingId,
+      (req as Request & { coupleId: string }).coupleId,
     );
     res.status(200).json({ success: true, data: updated });
   } catch (err) {

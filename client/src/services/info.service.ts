@@ -49,6 +49,7 @@ export type WeddingInfoUpdate = Partial<
     | 'is_tables_published'
     | 'whatsapp_owner_confirmed'
     | 'table_scale_factor'
+    | 'floor_plan_elements'
     | 'bride_bit_url'
     | 'groom_bit_url'
     | 'bride_paybox_url'

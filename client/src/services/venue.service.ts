@@ -1,6 +1,6 @@
 import axios from 'axios';
 import api from './api';
-import type { ApiResponse, RsvpStatus, WeddingTable } from '../types/domain';
+import type { ApiResponse, FloorPlanElement, RsvpStatus, WeddingTable } from '../types/domain';
 
 export interface VenueGuest {
   id: string;
@@ -22,6 +22,7 @@ export interface VenueSnapshot {
   info: {
     bride_name: string; groom_name: string; wedding_date: string; venue_name: string | null;
     stage_label: string | null; entrance_position: 'right' | 'bottom' | 'left'; table_scale_factor: number;
+    floor_plan_elements?: FloorPlanElement[];
   };
   tables: WeddingTable[];
   guests: VenueGuest[];

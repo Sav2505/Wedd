@@ -92,6 +92,9 @@
 \echo '==> Running migration_034_venue_checkin.sql...'
 \i migration_034_venue_checkin.sql
 
+\echo '==> Running migration_035_floor_plan_elements.sql...'
+\i migration_035_floor_plan_elements.sql
+
 \echo '==> Running seed.sql...'
 \i seed.sql
 

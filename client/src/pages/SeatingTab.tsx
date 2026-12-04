@@ -148,6 +148,7 @@ export default function SeatingTab() {
               >
                 <FloorPlanCanvas
                   tables={tables}
+                  elements={info?.floor_plan_elements ?? []}
                   stageLabel={stageLabel}
                   entrancePosition={entrancePosition}
                   tableScaleFactor={tableScaleFactor}

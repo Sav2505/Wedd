@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { Box, Typography } from '@mui/material';
-import { WeddingTableWithGuests } from '../types/domain';
+import { FloorPlanElement, WeddingTableWithGuests } from '../types/domain';
 import { getEffectivePartySize } from '../utils/effectiveAttendance';
 import {
   FLOOR_PLAN_BOTTOM_PADDING, FLOOR_PLAN_GRID_STEP, FLOOR_PLAN_LEFT_PADDING,
@@ -17,6 +17,10 @@ const TABLE_JOINED_HEIGHT = '72px';
 
 export interface FloorPlanCanvasProps {
   tables: WeddingTableWithGuests[];
+  elements?: FloorPlanElement[];
+  elementsLocked?: boolean;
+  onSelectElement?: (id: string) => void;
+  onElementDragEnd?: (id: string, posX: number, posY: number) => void;
   /** Table number of the logged-in guest (null = editor / no highlight) */
   ownTableNumber?: number | null;
   /** Label shown at the top stage area (default: חופה) */
@@ -47,6 +51,10 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 
 export default function FloorPlanCanvas({
   tables,
+  elements = [],
+  elementsLocked = false,
+  onSelectElement,
+  onElementDragEnd,
   ownTableNumber = null,
   stageLabel = 'חופה',
   entrancePosition = 'bottom',
@@ -141,6 +149,56 @@ export default function FloorPlanCanvas({
       cleanup();
     };
 
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+  }
+
+  function handleElementPointerDown(e: React.PointerEvent<HTMLDivElement>, element: FloorPlanElement) {
+    if (!editable || elementsLocked) return;
+    e.preventDefault();
+    const target = e.currentTarget;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let latestX = element.pos_x;
+    let latestY = element.pos_y;
+    let moved = false;
+    didDragRef.current = false;
+    target.setPointerCapture(e.pointerId);
+
+    const onMove = (event: PointerEvent) => {
+      if (!containerRef.current) return;
+      const bounds = containerRef.current.getBoundingClientRect();
+      const dx = (event.clientX - startX) / bounds.width * (100 + FLOOR_PLAN_LEFT_PADDING);
+      const dy = (event.clientY - startY) / bounds.height * (100 + FLOOR_PLAN_BOTTOM_PADDING);
+      if (Math.abs(dx) > 0.8 || Math.abs(dy) > 0.8) {
+        moved = true;
+        didDragRef.current = true;
+      }
+      if (!moved) return;
+      latestX = showGrid ? snapToFloorPlanGrid(element.pos_x + dx, -10, 95) : clamp(element.pos_x + dx, -10, 95);
+      latestY = showGrid ? snapToFloorPlanGrid(element.pos_y + dy, 5, 100) : clamp(element.pos_y + dy, 5, 100);
+      target.style.left = `${floorPlanDisplayX(latestX)}%`;
+      target.style.top = `${floorPlanDisplayY(latestY)}%`;
+    };
+    const cleanup = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+    };
+    const onUp = () => {
+      cleanup();
+      if (moved) {
+        target.style.left = `${floorPlanDisplayX(element.pos_x)}%`;
+        target.style.top = `${floorPlanDisplayY(element.pos_y)}%`;
+        onElementDragEnd?.(element.id, latestX, latestY);
+      }
+    };
+    const onCancel = () => {
+      cleanup();
+      target.style.left = `${floorPlanDisplayX(element.pos_x)}%`;
+      target.style.top = `${floorPlanDisplayY(element.pos_y)}%`;
+    };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
@@ -254,6 +312,39 @@ export default function FloorPlanCanvas({
       ))}
 
       {/* ── Tables ── */}
+      {elements.map(element => (
+        <Box
+          key={element.id}
+          role={editable ? 'button' : undefined}
+          tabIndex={editable ? 0 : undefined}
+          aria-label={editable ? `עריכת ${element.name}` : undefined}
+          onPointerDown={event => handleElementPointerDown(event, element)}
+          onClick={() => { if (editable && !elementsLocked && !didDragRef.current) onSelectElement?.(element.id); }}
+          onKeyDown={event => {
+            if (editable && !elementsLocked && (event.key === 'Enter' || event.key === ' ')) {
+              event.preventDefault();
+              onSelectElement?.(element.id);
+            }
+          }}
+          style={{ left: `${floorPlanDisplayX(element.pos_x)}%`, top: `${floorPlanDisplayY(element.pos_y)}%`, transform: `translate(-50%, -50%) rotate(${element.angle}deg)` }}
+          sx={{
+            position: 'absolute', width: element.shape === 'square' ? '10%' : '18%',
+            minWidth: element.shape === 'square' ? Math.max(45, Math.ceil(Math.sqrt(element.name.length) * 11)) : Math.max(75, element.name.length * 3),
+            height: element.shape === 'square' ? 'auto' : '8%',
+            minHeight: element.shape === 'square' ? undefined : 38,
+            aspectRatio: element.shape === 'square' ? '1 / 1' : undefined,
+            background: 'rgba(255,255,255,0.65)', border: '1.5px dashed rgba(78,91,88,0.7)',
+            borderRadius: 1, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            p: 0.5, zIndex: 1, touchAction: 'none',
+            cursor: editable && !elementsLocked ? 'grab' : 'default',
+            pointerEvents: editable ? 'auto' : 'none',
+          }}
+        >
+          <Typography sx={{ color: '#33443f', fontSize: element.name.length > 20 ? '0.6rem' : '0.72rem', fontWeight: 700, textAlign: 'center', lineHeight: 1.15, overflowWrap: 'anywhere', maxHeight: '100%', overflow: 'hidden' }}>
+            {element.name}
+          </Typography>
+        </Box>
+      ))}
       {tables.map(table => {
         const isOwn = table.table_number === ownTableNumber;
         const isSelected = table.id === selectedId;
@@ -395,7 +486,7 @@ export default function FloorPlanCanvas({
       })}
 
       {/* ── Empty state ── */}
-      {tables.length === 0 && (
+      {tables.length === 0 && elements.length === 0 && (
         <Box sx={{
           position: 'absolute', inset: 0, pointerEvents: 'none',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',

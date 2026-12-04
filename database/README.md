@@ -16,6 +16,12 @@
 
 ---
 
+## Floor Plan Elements (Existing Database)
+
+Apply `migration_035_floor_plan_elements.sql` before deploying the updated server and client. Do not rerun the seed.
+
+---
+
 ## Venue Check-in (Existing Database)
 
 Apply `migration_034_venue_checkin.sql` separately before deploying; do not rerun the seed. Set `VENUE_LINK_SECRET` on the server to a stable, random secret of at least 32 bytes. Changing it invalidates existing venue links.

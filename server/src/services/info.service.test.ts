@@ -51,3 +51,30 @@ test('gift link updates are parameterized, wedding-scoped and normalize cleared 
     pool.query = originalQuery;
   }
 });
+
+test('floor plan elements are validated and saved as scoped JSON', async () => {
+  const originalQuery = pool.query;
+  const element = { id: 'element-1', name: ' בר ', shape: 'rect' as const, angle: 45, pos_x: -10, pos_y: 90 };
+  let calls = 0;
+  pool.query = (async (sql: string, values: unknown[]) => {
+    calls++;
+    assert.match(sql, /floor_plan_elements = \$1::jsonb/);
+    assert.deepEqual(JSON.parse(values[0] as string), [{ ...element, name: 'בר' }]);
+    assert.equal(values[1], 12);
+    assert.equal(values[2], 'couple-1');
+    assert.match(sql, /couple\.wedding_id = wedding_info\.id/);
+    return { rows: [{ id: 12 }] };
+  }) as unknown as typeof pool.query;
+  try {
+    await updateWeddingInfo({ floor_plan_elements: [element] }, 12, 'couple-1');
+    for (const invalid of [
+      { ...element, angle: 360 }, { ...element, pos_x: -16 }, { ...element, name: ' ' },
+      { ...element, shape: 'circle' },
+    ]) {
+      await assert.rejects(updateWeddingInfo({ floor_plan_elements: [invalid] } as WeddingInfoUpdate, 12, 'couple-1'), { statusCode: 400 });
+    }
+    await assert.rejects(updateWeddingInfo({ floor_plan_elements: [element, element] }, 12, 'couple-1'), { statusCode: 400 });
+    await assert.rejects(updateWeddingInfo({ floor_plan_elements: [element] }, 12), { statusCode: 403 });
+    assert.equal(calls, 1);
+  } finally { pool.query = originalQuery; }
+});

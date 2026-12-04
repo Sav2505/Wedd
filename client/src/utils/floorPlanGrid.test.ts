@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { floorPlanDisplayX, floorPlanDisplayY, floorPlanMinX, snapToFloorPlanGrid } from './floorPlanGrid';
+import { findFloorPlanElementPosition, floorPlanDisplayX, floorPlanDisplayY, floorPlanMinX, snapToFloorPlanGrid } from './floorPlanGrid';
 
 describe('floor plan grid snapping', () => {
     it('snaps positions to the nearest grid line', () => {
@@ -28,5 +28,12 @@ describe('floor plan grid snapping', () => {
         expect(floorPlanDisplayX(minimum)).toBeCloseTo(200 / 115);
         expect(snapToFloorPlanGrid(-100, minimum, 88)).toBe(-10);
         expect(snapToFloorPlanGrid(-100, floorPlanMinX(1, 0), 77)).toBe(-15);
+    });
+
+    it('places new elements away from existing tables and elements', () => {
+        expect(findFloorPlanElementPosition([])).toEqual({ pos_x: 50, pos_y: 50 });
+        const position = findFloorPlanElementPosition([{ pos_x: 50, pos_y: 50 }, { pos_x: 5, pos_y: 20 }]);
+        expect(Math.hypot(position.pos_x - 50, position.pos_y - 50)).toBeGreaterThan(10);
+        expect(Math.hypot(position.pos_x - 5, position.pos_y - 20)).toBeGreaterThan(10);
     });
 });

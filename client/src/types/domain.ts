@@ -2,6 +2,15 @@
 
 export type RsvpStatus = 'PENDING' | 'COMING' | 'NOT_COMING';
 
+export interface FloorPlanElement {
+  id: string;
+  name: string;
+  shape: 'square' | 'rect';
+  angle: number;
+  pos_x: number;
+  pos_y: number;
+}
+
 export interface Guest {
   id: string;
   full_name: string;
@@ -65,6 +74,7 @@ export interface WeddingInfo {
   is_tables_published: boolean;
   whatsapp_owner_confirmed: boolean;
   table_scale_factor: number;
+  floor_plan_elements?: FloorPlanElement[];
   bride_bit_url: string | null;
   groom_bit_url: string | null;
   bride_paybox_url: string | null;

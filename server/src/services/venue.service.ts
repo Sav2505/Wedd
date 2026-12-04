@@ -35,7 +35,7 @@ export async function authenticateLink(token: string): Promise<{ weddingId: numb
 export async function getVenueSnapshot(weddingId: number) {
   const [info, tables, guests] = await Promise.all([
     pool.query(`SELECT bride_name, groom_name, wedding_date, venue_name, stage_label,
-      COALESCE(entrance_position, 'bottom') AS entrance_position, table_scale_factor
+      COALESCE(entrance_position, 'bottom') AS entrance_position, table_scale_factor, floor_plan_elements
       FROM wedding_info WHERE id = $1`, [weddingId]),
     pool.query(`SELECT id, table_number, label, capacity, pos_x, pos_y, shape, orientation, is_closed
       FROM tables WHERE wedding_id = $1 ORDER BY table_number`, [weddingId]),

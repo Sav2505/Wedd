@@ -24,7 +24,7 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import PublicIcon from '@mui/icons-material/Public';
 import LockIcon from '@mui/icons-material/Lock';
 import FloorPlanCanvas from '../../components/FloorPlanCanvas';
-import { UnassignedGuest, WeddingTableWithGuests } from '../../types/domain';
+import { FloorPlanElement, UnassignedGuest, WeddingTableWithGuests } from '../../types/domain';
 import { updatePublishTables, updateWeddingInfo } from '../../services/info.service';
 import { useWeddingInfo } from '../../hooks/useWeddingInfo';
 import {
@@ -42,6 +42,7 @@ import {
 import { getEffectivePartySize, getEffectivePlusCount } from '../../utils/effectiveAttendance';
 import { filterSeatingGuests, getSeatingGuestGroups, type SeatingGuestGroup } from '../../utils/seatingGuestGroups';
 import { getTableMealSummary, type TableMealGuest } from '../../utils/tableMealSummary';
+import { findFloorPlanElementPosition } from '../../utils/floorPlanGrid';
 import VenueShareDialog from '../../components/VenueShareDialog';
 
 const STAGE_LABEL_STORAGE_KEY = 'wedding.floorPlan.stageLabel';
@@ -98,6 +99,15 @@ export default function SeatingEditor() {
     const { info } = useWeddingInfo();
     const weddingId = info?.id ?? null;
     const [tables, setTables] = useState<WeddingTableWithGuests[]>([]);
+    const [elements, setElements] = useState<FloorPlanElement[]>([]);
+    const elementsRef = useRef<FloorPlanElement[]>([]);
+    const savingElementsRef = useRef(false);
+    const [isSavingElements, setIsSavingElements] = useState(false);
+    const [elementDialogOpen, setElementDialogOpen] = useState(false);
+    const [elementEditId, setElementEditId] = useState<string | null>(null);
+    const [elementName, setElementName] = useState('');
+    const [elementShape, setElementShape] = useState<'square' | 'rect'>('square');
+    const [elementAngle, setElementAngle] = useState('0');
     const [unassigned, setUnassigned] = useState<UnassignedGuest[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -165,6 +175,8 @@ export default function SeatingEditor() {
         setIsPublishedTables(info.is_tables_published);
         setTableScaleFactor(clampTableScaleFactor(info.table_scale_factor ?? DEFAULT_TABLE_SCALE_FACTOR));
         setEntrancePosition(info.entrance_position ?? 'bottom');
+        elementsRef.current = info.floor_plan_elements ?? [];
+        setElements(elementsRef.current);
 
         if (!info.stage_label?.trim()) return;
         setStageLabel(info.stage_label);
@@ -409,6 +421,63 @@ export default function SeatingEditor() {
         } catch {
             await reload();
         }
+    }
+
+    async function persistElements(next: FloorPlanElement[]): Promise<boolean> {
+        if (!weddingId || savingElementsRef.current) return false;
+        const previous = elementsRef.current;
+        savingElementsRef.current = true;
+        setIsSavingElements(true);
+        elementsRef.current = next;
+        setElements(next);
+        try {
+            await updateWeddingInfo({ floor_plan_elements: next }, weddingId);
+            return true;
+        } catch {
+            elementsRef.current = previous;
+            setElements(previous);
+            setError('שגיאה בשמירת האלמנטים במפת ההושבה');
+            return false;
+        } finally {
+            savingElementsRef.current = false;
+            setIsSavingElements(false);
+        }
+    }
+
+    function openElementDialog(element?: FloorPlanElement) {
+        setElementEditId(element?.id ?? null);
+        setElementName(element?.name ?? '');
+        setElementShape(element?.shape ?? 'square');
+        setElementAngle(String(element?.angle ?? 0));
+        setElementDialogOpen(true);
+    }
+
+    async function handleSaveElement() {
+        const angle = Number(elementAngle);
+        if (!elementName.trim() || !elementAngle.trim() || !Number.isFinite(angle)) return;
+        const existing = elementsRef.current.find(element => element.id === elementEditId);
+        if (elementEditId && !existing) return;
+        const position = existing ?? findFloorPlanElementPosition([...tables, ...elementsRef.current]);
+        const element: FloorPlanElement = {
+            id: existing?.id ?? crypto.randomUUID(),
+            name: elementName.trim(),
+            shape: elementShape,
+            angle: ((angle % 360) + 360) % 360,
+            pos_x: position.pos_x,
+            pos_y: position.pos_y,
+        };
+        const next = existing ? elementsRef.current.map(item => item.id === existing.id ? element : item) : [...elementsRef.current, element];
+        if (await persistElements(next)) setElementDialogOpen(false);
+    }
+
+    async function handleDeleteElement() {
+        if (!elementEditId || !window.confirm('למחוק את האלמנט מהמפה?')) return;
+        if (await persistElements(elementsRef.current.filter(element => element.id !== elementEditId))) setElementDialogOpen(false);
+    }
+
+    function handleElementDragEnd(id: string, posX: number, posY: number) {
+        if (!Number.isFinite(posX) || !Number.isFinite(posY)) return;
+        void persistElements(elementsRef.current.map(element => element.id === id ? { ...element, pos_x: posX, pos_y: posY } : element));
     }
 
     // ── Add table ─────────────────────────────────────────────
@@ -673,6 +742,9 @@ export default function SeatingEditor() {
                     }}
                 >
                     הוסף שולחן
+                </Button>
+                <Button variant="outlined" size="small" startIcon={<AddIcon />} disabled={isSavingElements || elements.length >= 100} onClick={() => openElementDialog()}>
+                    הוסף אלמנט
                 </Button>
                 <VenueShareDialog />
 
@@ -948,6 +1020,10 @@ export default function SeatingEditor() {
             >
                 <FloorPlanCanvas
                     tables={tables}
+                    elements={elements}
+                    elementsLocked={isSavingElements}
+                    onSelectElement={id => { const element = elements.find(item => item.id === id); if (element) openElementDialog(element); }}
+                    onElementDragEnd={handleElementDragEnd}
                     stageLabel={stageLabel}
                     entrancePosition={entrancePosition}
                     tableScaleFactor={tableScaleFactor}
@@ -1394,6 +1470,32 @@ export default function SeatingEditor() {
                     </motion.div>
                 )}
             </AnimatePresence>
+
+            <Dialog open={elementDialogOpen} onClose={() => { if (!isSavingElements) setElementDialogOpen(false); }} fullWidth maxWidth="xs" dir="rtl">
+                <DialogTitle sx={{ fontFamily: "'Frank Ruhl Libre', serif", fontWeight: 700 }}>
+                    {elementEditId ? 'עריכת אלמנט' : 'הוספת אלמנט למפה'}
+                </DialogTitle>
+                <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: '8px !important' }}>
+                    <TextField autoFocus label="שם האלמנט" placeholder="למשל: בר" value={elementName} onChange={event => setElementName(event.target.value)} inputProps={{ maxLength: 40 }} fullWidth />
+                    <Box>
+                        <Typography variant="body2" sx={{ mb: 0.5 }}>צורה</Typography>
+                        <ToggleButtonGroup exclusive fullWidth value={elementShape} onChange={(_, shape: 'square' | 'rect' | null) => { if (shape) setElementShape(shape); }} size="small" aria-label="צורת האלמנט">
+                            <ToggleButton value="square"><CropSquareIcon fontSize="small" sx={{ ml: 0.75 }} />ריבוע</ToggleButton>
+                            <ToggleButton value="rect"><TableRowsIcon fontSize="small" sx={{ ml: 0.75 }} />מלבן</ToggleButton>
+                        </ToggleButtonGroup>
+                    </Box>
+                    <TextField label="זווית במעלות" type="number" value={elementAngle} onChange={event => setElementAngle(event.target.value)} inputProps={{ step: 1 }} fullWidth />
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2, justifyContent: 'space-between' }}>
+                    <Box>{elementEditId && <Button color="error" startIcon={<DeleteOutlineIcon />} disabled={isSavingElements} onClick={() => void handleDeleteElement()}>מחיקה</Button>}</Box>
+                    <Box sx={{ display: 'flex', gap: 1 }}>
+                        <Button disabled={isSavingElements} onClick={() => setElementDialogOpen(false)}>ביטול</Button>
+                        <Button variant="contained" disabled={isSavingElements || !elementName.trim() || !elementAngle.trim() || !Number.isFinite(Number(elementAngle))} onClick={() => void handleSaveElement()}>
+                            {isSavingElements ? 'שומר...' : 'שמירה'}
+                        </Button>
+                    </Box>
+                </DialogActions>
+            </Dialog>
 
             <Dialog
                 open={swapDialogOpen && Boolean(selectedTable)}

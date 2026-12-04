@@ -1,7 +1,53 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pool } from '../db/pool';
-import { createTable, updateTable } from './tables.service';
+import { createTable, swapTables, updateTable } from './tables.service';
+
+test('swapping exchanges labels and guests in one transaction without changing table properties', async () => {
+  const originalConnect = pool.connect;
+  const calls: Array<{ sql: string; values?: unknown[] }> = [];
+  pool.connect = (async () => ({
+    query: async (sql: string, values?: unknown[]) => {
+      calls.push({ sql, values });
+      if (sql.includes('SELECT t.*')) return { rows: [
+        { id: 'a', table_number: 1, wedding_id: 7, capacity: 12, label: 'A' },
+        { id: 'b', table_number: 2, wedding_id: 7, capacity: 20, label: 'B' },
+      ] };
+      if (sql.includes('SELECT table_number')) return { rows: [{ table_number: 1, party_size: 10 }, { table_number: 2, party_size: 12 }] };
+      return { rows: [] };
+    },
+    release: () => {},
+  })) as unknown as typeof pool.connect;
+  try {
+    await swapTables('couple', 'a', 'b');
+    assert.deepEqual(calls.map(call => call.sql.trim().split(' ')[0]), ['BEGIN', 'SELECT', 'SELECT', 'UPDATE', 'UPDATE', 'COMMIT']);
+    assert.match(calls[3].sql, /SET label =/);
+    assert.deepEqual(calls[3].values, ['a', ['a', 'b'], 'B', 'A']);
+    assert.deepEqual(calls[4].values, [7, 1, 2, [1, 2]]);
+  } finally { pool.connect = originalConnect; }
+});
+
+test('swapping rolls back when either destination is too small', async () => {
+  const originalConnect = pool.connect;
+  const calls: string[] = [];
+  pool.connect = (async () => ({
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql.includes('SELECT t.*')) return { rows: [
+        { id: 'a', table_number: 1, wedding_id: 7, capacity: 12 },
+        { id: 'b', table_number: 2, wedding_id: 7, capacity: 20 },
+      ] };
+      if (sql.includes('SELECT table_number')) return { rows: [{ table_number: 2, party_size: 15 }] };
+      return { rows: [] };
+    },
+    release: () => {},
+  })) as unknown as typeof pool.connect;
+  try {
+    await assert.rejects(swapTables('couple', 'a', 'b'), { statusCode: 409 });
+    assert.equal(calls.at(-1), 'ROLLBACK');
+    assert.equal(calls.some(sql => sql.startsWith('UPDATE')), false);
+  } finally { pool.connect = originalConnect; }
+});
 
 test('renumbering moves only guests from the table wedding in one transaction', async () => {
   const originalConnect = pool.connect;
@@ -61,4 +107,45 @@ test('table creation reports duplicate numbers and rejects invalid numbers', asy
   } finally {
     pool.query = originalQuery;
   }
+});
+
+test('swapping rejects an oversized party in the other direction', async () => {
+  const originalConnect = pool.connect;
+  const calls: string[] = [];
+  pool.connect = (async () => ({
+    query: async (sql: string) => {
+      calls.push(sql);
+      if (sql.includes('SELECT t.*')) return { rows: [
+        { id: 'a', table_number: 1, wedding_id: 7, capacity: 20 },
+        { id: 'b', table_number: 2, wedding_id: 7, capacity: 12 },
+      ] };
+      if (sql.includes('SELECT table_number')) return { rows: [{ table_number: 1, party_size: 15 }] };
+      return { rows: [] };
+    },
+    release: () => {},
+  })) as unknown as typeof pool.connect;
+  try {
+    await assert.rejects(swapTables('couple', 'a', 'b'), { statusCode: 409 });
+    assert.equal(calls.at(-1), 'ROLLBACK');
+    assert.equal(calls.some(sql => sql.startsWith('UPDATE')), false);
+  } finally { pool.connect = originalConnect; }
+});
+
+test('swapping rejects identical or unauthorized tables', async () => {
+  const originalConnect = pool.connect;
+  const calls: Array<{ sql: string; values?: unknown[] }> = [];
+  pool.connect = (async () => ({
+    query: async (sql: string, values?: unknown[]) => {
+      calls.push({ sql, values });
+      return { rows: sql.includes('SELECT t.*') ? [{ id: 'a' }] : [] };
+    },
+    release: () => {},
+  })) as unknown as typeof pool.connect;
+  try {
+    await assert.rejects(swapTables('couple', 'a', 'a'), { statusCode: 400 });
+    await assert.rejects(swapTables('couple', 'a', 'b'), { statusCode: 404 });
+    assert.match(calls[1].sql, /couple\.wedding_id = t\.wedding_id/);
+    assert.deepEqual(calls[1].values, ['couple', ['a', 'b']]);
+    assert.equal(calls.at(-1)?.sql, 'ROLLBACK');
+  } finally { pool.connect = originalConnect; }
 });

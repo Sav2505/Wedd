@@ -114,3 +114,15 @@ export async function getTableMeals(req: Request, res: Response, next: NextFunct
     next(err);
   }
 }
+
+export async function swapTables(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const coupleId = (req as Request & { coupleId: string }).coupleId;
+    const { targetTableId } = req.body as { targetTableId?: unknown };
+    if (typeof targetTableId !== 'string' || !targetTableId) {
+      return next(createError('יש לבחור שולחן להחלפה', 400));
+    }
+    await tablesService.swapTables(coupleId, req.params.id, targetTableId);
+    res.json({ success: true });
+  } catch (err) { next(err); }
+}

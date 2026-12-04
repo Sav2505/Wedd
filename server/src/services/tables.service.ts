@@ -109,6 +109,57 @@ export async function getCoupleTableMeals(coupleId: string, tableId: string) {
   );
   return rows;
 }
+
+export async function swapTables(coupleId: string, firstId: string, secondId: string): Promise<void> {
+  if (!firstId || !secondId || firstId === secondId) {
+    throw createError('יש לבחור שני שולחנות שונים', 400);
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: tables } = await client.query<WeddingTable & { wedding_id: number }>(
+      `SELECT t.* FROM tables t
+       JOIN guests couple ON couple.wedding_id = t.wedding_id AND couple.id = $1 AND couple.role = 'couple'
+       WHERE t.id = ANY($2::uuid[]) ORDER BY t.id FOR UPDATE OF t`,
+      [coupleId, [firstId, secondId]],
+    );
+    if (tables.length !== 2) throw createError('שולחן לא נמצא', 404);
+    const first = tables.find(table => table.id === firstId)!;
+    const second = tables.find(table => table.id === secondId)!;
+    const { rows: guests } = await client.query<{ table_number: number; party_size: number }>(
+      `SELECT table_number, CASE
+         WHEN rsvp_status = 'COMING' THEN GREATEST(COALESCE(number_of_guests, 1), 1)
+         WHEN rsvp_status = 'NOT_COMING' THEN 0
+         ELSE 1 + COALESCE(plus_count, 0)
+       END AS party_size
+       FROM guests WHERE wedding_id = $1 AND role = 'guest' AND table_number = ANY($2::int[])
+       ORDER BY id FOR UPDATE`,
+      [first.wedding_id, [first.table_number, second.table_number]],
+    );
+    const count = (tableNumber: number) => guests.reduce(
+      (total, guest) => total + (guest.table_number === tableNumber ? guest.party_size : 0), 0,
+    );
+    if (count(first.table_number) > second.capacity || count(second.table_number) > first.capacity) {
+      throw createError('לא ניתן להחליף שולחנות: מספר האורחים עולה על קיבולת שולחן היעד', 409);
+    }
+    await client.query(
+      `UPDATE tables SET label = CASE WHEN id = $1 THEN $3 ELSE $4 END WHERE id = ANY($2::uuid[])`,
+      [first.id, [first.id, second.id], second.label, first.label],
+    );
+    await client.query(
+      `UPDATE guests SET table_number = CASE WHEN table_number = $2 THEN $3 ELSE $2 END
+       WHERE wedding_id = $1 AND role = 'guest' AND table_number = ANY($4::int[])`,
+      [first.wedding_id, first.table_number, second.table_number, [first.table_number, second.table_number]],
+    );
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
 // ─── Create table ────────────────────────────────────────────
 
 export async function createTable(

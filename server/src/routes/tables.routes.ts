@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { requireCouple } from '../middleware/requireCouple';
 import {
   getTables, createTable, updateTable, deleteTable,
-  assignGuest, unassignGuest, getUnassigned, getTableMeals,
+  assignGuest, unassignGuest, getUnassigned, getTableMeals, swapTables,
 } from '../controllers/tables.controller';
 
 const router = Router();
@@ -17,6 +17,7 @@ router.post('/',               requireCouple, createTable);
 router.put('/:id',             requireCouple, updateTable);
 router.delete('/:id',          requireCouple, deleteTable);
 router.post('/:id/assign',     requireCouple, assignGuest);
+router.post('/:id/swap',       requireCouple, swapTables);
 router.delete('/guests/:guestId', requireCouple, unassignGuest);
 
 export default router;

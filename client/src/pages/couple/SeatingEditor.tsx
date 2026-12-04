@@ -37,6 +37,7 @@ import {
     assignGuest,
     unassignGuest,
     getUnassignedGuests,
+    swapTables,
 } from '../../services/tables.service';
 import { getEffectivePartySize, getEffectivePlusCount } from '../../utils/effectiveAttendance';
 import { filterSeatingGuests, getSeatingGuestGroups, type SeatingGuestGroup } from '../../utils/seatingGuestGroups';
@@ -103,6 +104,10 @@ export default function SeatingEditor() {
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [addDialogOpen, setAddDialogOpen] = useState(false);
     const [mealDialogOpen, setMealDialogOpen] = useState(false);
+    const [swapDialogOpen, setSwapDialogOpen] = useState(false);
+    const [swapTargetId, setSwapTargetId] = useState<string | null>(null);
+    const [swapError, setSwapError] = useState<string | null>(null);
+    const [isSwapping, setIsSwapping] = useState(false);
     const [tableMeals, setTableMeals] = useState<TableMealGuest[]>([]);
     const [loadingMeals, setLoadingMeals] = useState(false);
     const [mealError, setMealError] = useState<string | null>(null);
@@ -212,6 +217,16 @@ export default function SeatingEditor() {
     // ── Helpers ───────────────────────────────────────────────
 
     const selectedTable = tables.find(t => t.id === selectedId) ?? null;
+    const swapTarget = tables.find(table => table.id === swapTargetId) ?? null;
+    const selectedCount = selectedTable?.guests.reduce((sum, guest) => sum + getEffectivePartySize(guest), 0) ?? 0;
+    const targetCount = swapTarget?.guests.reduce((sum, guest) => sum + getEffectivePartySize(guest), 0) ?? 0;
+    const selectedOverflow = Boolean(selectedTable && swapTarget && targetCount > selectedTable.capacity);
+    const targetOverflow = Boolean(selectedTable && swapTarget && selectedCount > swapTarget.capacity);
+    const hasUnsavedTableDetails = Boolean(selectedTable && (
+        editNum !== String(selectedTable.table_number)
+        || editLabel !== (selectedTable.label ?? '')
+        || editCap !== selectedTable.capacity
+    ));
     const mealSummary = getTableMealSummary(tableMeals);
     const seatedGuestOptions = tables
         .flatMap(table => table.guests.map(guest => ({
@@ -558,6 +573,22 @@ export default function SeatingEditor() {
             setError('שגיאה במחיקת שולחן');
         } finally {
             setIsSaving(false);
+        }
+    }
+
+    async function handleSwapTables() {
+        if (!selectedTable || !swapTarget || selectedOverflow || targetOverflow || isSwapping) return;
+        setIsSwapping(true);
+        setSwapError(null);
+        try {
+            await swapTables(selectedTable.id, swapTarget.id);
+            await reload();
+            setSwapDialogOpen(false);
+        } catch (err) {
+            setSwapError(err instanceof Error ? err.message : 'שגיאה בהחלפת שולחנות');
+            await reload();
+        } finally {
+            setIsSwapping(false);
         }
     }
 
@@ -956,7 +987,7 @@ export default function SeatingEditor() {
                         }}>
                             {/* Panel header */}
                             <Box sx={{
-                                display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1,
                                 px: 2, py: 1.5,
                                 background: 'rgba(201,168,76,0.08)',
                                 borderBottom: '1px solid rgba(201,168,76,0.2)',
@@ -973,6 +1004,19 @@ export default function SeatingEditor() {
                                     )}
                                 </Typography>
                                 <Box sx={{ display: 'flex', gap: 0.5 }}>
+                                    <Tooltip title={hasUnsavedTableDetails ? 'יש לשמור את פרטי השולחן לפני ההחלפה' : tables.length < 2 ? 'נדרש שולחן נוסף להחלפה' : 'החלפת שולחן'}>
+                                        <span>
+                                            <Button
+                                                size="small"
+                                                startIcon={<SwapHorizIcon />}
+                                                disabled={tables.length < 2 || hasUnsavedTableDetails || isSaving}
+                                                onClick={() => { setSwapTargetId(null); setSwapError(null); setSwapDialogOpen(true); }}
+                                                sx={{ color: '#9A7833' }}
+                                            >
+                                                החלפה
+                                            </Button>
+                                        </span>
+                                    </Tooltip>
                                     <Tooltip title="מחק שולחן">
                                         <IconButton
                                             size="small"
@@ -1350,6 +1394,73 @@ export default function SeatingEditor() {
                     </motion.div>
                 )}
             </AnimatePresence>
+
+            <Dialog
+                open={swapDialogOpen && Boolean(selectedTable)}
+                onClose={() => { if (!isSwapping) setSwapDialogOpen(false); }}
+                maxWidth="md"
+                fullWidth
+                dir="rtl"
+            >
+                <DialogTitle sx={{ fontFamily: "'Frank Ruhl Libre', serif", fontWeight: 700 }}>
+                    החלפת שולחנות
+                </DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        שמות השולחנות והמוזמנים יתחלפו. מספרי השולחנות, צורתם ומספר הכיסאות יישארו ללא שינוי.
+                    </Typography>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+                        {[selectedTable, swapTarget].map((table, index) => (
+                            <Box key={index} sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1, p: 2, minWidth: 0 }}>
+                                <Typography variant="overline" color="text.secondary">
+                                    {index === 0 ? 'השולחן הנבחר' : 'שולחן להחלפה'}
+                                </Typography>
+                                {index === 1 && (
+                                    <Autocomplete
+                                        options={tables.filter(option => option.id !== selectedId)}
+                                        value={swapTarget}
+                                        onChange={(_, value) => { setSwapTargetId(value?.id ?? null); setSwapError(null); }}
+                                        getOptionLabel={option => `שולחן ${option.table_number}${option.label ? ` - ${option.label}` : ''}`}
+                                        isOptionEqualToValue={(option, value) => option.id === value.id}
+                                        renderInput={params => <TextField {...params} label="בחירת שולחן" size="small" />}
+                                        disabled={isSwapping}
+                                        sx={{ mb: 1.5 }}
+                                    />
+                                )}
+                                {table ? <>
+                                    <Typography sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
+                                        שולחן {table.table_number}{table.label ? ` - ${table.label}` : ''}
+                                    </Typography>
+                                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                                        {index === 0 ? selectedCount : targetCount} אנשים / {table.capacity} כיסאות
+                                    </Typography>
+                                    <Divider />
+                                    <Box component="ul" sx={{ maxHeight: 220, overflowY: 'auto', my: 1, paddingInlineStart: 2.5 }}>
+                                        {table.guests.map(guest => {
+                                            const count = getEffectivePartySize(guest);
+                                            return <li key={guest.id}>
+                                                <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+                                                    {guest.full_name}{count === 0 ? ' (לא מגיע)' : count > 1 ? ` (+${count - 1})` : ''}
+                                                </Typography>
+                                            </li>;
+                                        })}
+                                    </Box>
+                                    {table.guests.length === 0 && <Typography variant="body2" color="text.secondary">אין מוזמנים בשולחן</Typography>}
+                                </> : <Typography variant="body2" color="text.secondary">טרם נבחר שולחן</Typography>}
+                            </Box>
+                        ))}
+                    </Box>
+                    {selectedOverflow && <Alert severity="warning" sx={{ mt: 2 }}>לשולחן {selectedTable?.table_number} יש {selectedTable?.capacity} כיסאות, אך בשולחן השני יש {targetCount} אנשים.</Alert>}
+                    {targetOverflow && <Alert severity="warning" sx={{ mt: 2 }}>לשולחן {swapTarget?.table_number} יש {swapTarget?.capacity} כיסאות, אך בשולחן הנבחר יש {selectedCount} אנשים.</Alert>}
+                    {swapError && <Alert severity="error" sx={{ mt: 2 }}>{swapError}</Alert>}
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button disabled={isSwapping} onClick={() => setSwapDialogOpen(false)}>ביטול</Button>
+                    <Button variant="contained" startIcon={<SwapHorizIcon />} disabled={!swapTarget || selectedOverflow || targetOverflow || isSwapping} onClick={() => void handleSwapTables()}>
+                        {isSwapping ? 'מחליף...' : 'אישור החלפה'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
 
             <Dialog
                 open={unassignedListType !== null}

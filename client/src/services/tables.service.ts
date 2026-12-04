@@ -68,6 +68,10 @@ export async function deleteTable(id: string): Promise<void> {
   await api.delete(`/tables/${id}`);
 }
 
+export async function swapTables(id: string, targetTableId: string): Promise<void> {
+  await api.post(`/tables/${id}/swap`, { targetTableId });
+}
+
 export async function assignGuest(tableId: string, guestId: string): Promise<void> {
   await api.post(`/tables/${tableId}/assign`, { guestId });
 }

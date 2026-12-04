@@ -348,7 +348,7 @@ export default function InfoTab({ demoInfo, hideRegisterCta = false }: Props) {
           variant="caption"
           sx={{ fontSize: compactDemo ? '12px' : '14px', color: '#A08070', display: 'block', fontWeight: 500 }}
         >
-          פרטי האירוע
+          ניווט והגעה
         </Typography>
         <MapButtons info={resolvedInfo} />
         {!compactDemo && (

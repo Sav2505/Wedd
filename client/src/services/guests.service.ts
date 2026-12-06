@@ -88,6 +88,8 @@ export async function createGuest(payload: {
   side?: 'חתן' | 'כלה' | 'שניהם' | null;
   guest_group_id?: string | null;
   plus_count?: number;
+  gift_amount?: number | null;
+  gift_kind?: string | null;
 }): Promise<ManagedGuest> {
   const { data } = await api.post<ApiResponse<ManagedGuest>>('/guests', payload);
   if (!data.success || !data.data) throw new Error(data.message ?? 'שגיאה ביצירת אורח');

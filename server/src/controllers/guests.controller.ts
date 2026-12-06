@@ -136,6 +136,7 @@ export async function createGuest(req: Request, res: Response, next: NextFunctio
       guest_group_id?: string | null;
       plus_count?: number;
       gift_amount?: number | null;
+      gift_kind?: string | null;
     };
 
     if (!payload.first_name || !payload.last_name || !payload.phone) {
@@ -151,6 +152,7 @@ export async function createGuest(req: Request, res: Response, next: NextFunctio
       guest_group_id: payload.guest_group_id ?? null,
       plus_count: payload.plus_count ?? 0,
       gift_amount: payload.gift_amount ?? null,
+      gift_kind: payload.gift_kind ?? null,
     });
 
     res.status(201).json({ success: true, data: guest });

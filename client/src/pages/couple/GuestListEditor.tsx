@@ -78,6 +78,7 @@ import { updateWeddingInfo } from '../../services/info.service';
 import { useWeddingInfo } from '../../hooks/useWeddingInfo';
 
 type SideOption = 'חתן' | 'כלה' | 'שניהם' | null;
+const GIFT_KIND_OPTIONS = ['מזומן', "צ'ק", 'ביט', 'פייבוקס', 'העברה בנקאית', 'אחר'] as const;
 
 type GuestForm = {
   first_name: string;
@@ -658,6 +659,8 @@ export default function GuestListEditor() {
           side: guestForm.side,
           guest_group_id: guestForm.guest_group_id,
           plus_count: guestForm.plus_count,
+          gift_amount: giftAmount,
+          gift_kind: giftKind,
         });
       }
 
@@ -1319,11 +1322,31 @@ export default function GuestListEditor() {
                 sx={{ marginTop: '6px !important' }}
                 fullWidth
                 label='סכום מתנה בש"ח'
-                value={guestForm.gift_amount ?? undefined}
-                onChange={(e) => setGuestForm((p) => ({ ...p, gift_amount: Number(e.target.value) }))}
+                value={guestForm.gift_amount ?? ''}
+                onChange={(e) => setGuestForm((p) => ({
+                  ...p,
+                  gift_amount: e.target.value === '' ? null : Number(e.target.value),
+                }))}
                 size="small"
                 type="number"
+                inputProps={{ min: 0 }}
               />
+              <TextField
+                select
+                fullWidth
+                label="סוג תשלום"
+                value={guestForm.gift_kind ?? ''}
+                onChange={(e) => setGuestForm((p) => ({ ...p, gift_kind: e.target.value || null }))}
+                size="small"
+              >
+                <MenuItem value="">לא נבחר</MenuItem>
+                {guestForm.gift_kind && !GIFT_KIND_OPTIONS.includes(guestForm.gift_kind as typeof GIFT_KIND_OPTIONS[number]) && (
+                  <MenuItem value={guestForm.gift_kind}>{guestForm.gift_kind}</MenuItem>
+                )}
+                {GIFT_KIND_OPTIONS.map((kind) => (
+                  <MenuItem key={kind} value={kind}>{kind}</MenuItem>
+                ))}
+              </TextField>
             </Stack>
             {guestDialogError && (
               <Alert

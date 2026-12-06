@@ -1,7 +1,39 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pool } from '../db/pool';
-import { listGuests, updateGuest } from './guests.service';
+import { createGuest, listGuests, updateGuest } from './guests.service';
+
+test('createGuest stores gift amount and kind', async () => {
+  const originalQuery = pool.query;
+  let insertSql = '';
+  let insertValues: unknown[] = [];
+
+  pool.query = (async (sql: string, values?: unknown[]) => {
+    if (sql.includes('INSERT INTO guests')) {
+      insertSql = sql;
+      insertValues = values ?? [];
+      return { rows: [{ id: 'guest-1', gift_amount: 500, gift_kind: 'מזומן' }] };
+    }
+    return { rows: [] };
+  }) as typeof pool.query;
+
+  try {
+    const guest = await createGuest({
+      wedding_id: 12,
+      first_name: 'דנה',
+      last_name: 'כהן',
+      phone: '0501234567',
+      gift_amount: 500,
+      gift_kind: 'מזומן',
+    });
+
+    assert.match(insertSql, /gift_amount, gift_kind/);
+    assert.deepEqual(insertValues.slice(-2), [500, 'מזומן']);
+    assert.equal(guest.gift_kind, 'מזומן');
+  } finally {
+    pool.query = originalQuery;
+  }
+});
 
 test('concurrent gift updates only write the field included in each request', async () => {
   const originalQuery = pool.query;

@@ -211,6 +211,7 @@ export async function createGuest(payload: {
   guest_group_id?: string | null;
   plus_count?: number;
   gift_amount?: number | null;
+  gift_kind?: string | null;
 }): Promise<ManagedGuest> {
   const firstName = payload.first_name.trim();
   const lastName = payload.last_name.trim();
@@ -240,9 +241,9 @@ export async function createGuest(payload: {
 
   const { rows } = await pool.query<ManagedGuest>(`
     INSERT INTO guests (
-      wedding_id, full_name, first_name, last_name, phone, side, role, guest_group_id, plus_count, gift_amount
+      wedding_id, full_name, first_name, last_name, phone, side, role, guest_group_id, plus_count, gift_amount, gift_kind
     )
-    VALUES ($1, $2, $3, $4, $5, $6, 'guest', $7, $8, $9)
+    VALUES ($1, $2, $3, $4, $5, $6, 'guest', $7, $8, $9, $10)
     RETURNING
       id,
       first_name,
@@ -262,8 +263,9 @@ export async function createGuest(payload: {
       vegan_count,
       GREATEST(number_of_guests - vegetarian_count - vegan_count, 0)::int AS regular_count,
       created_at,
-      gift_amount
-  `, [payload.wedding_id, fullName, firstName, lastName, phone, payload.side ?? null, payload.guest_group_id ?? null, plusCount, giftAmount ?? null]);
+        gift_amount,
+        gift_kind
+      `, [payload.wedding_id, fullName, firstName, lastName, phone, payload.side ?? null, payload.guest_group_id ?? null, plusCount, giftAmount ?? null, payload.gift_kind ?? null]);
 
   return rows[0];
 }
@@ -469,6 +471,8 @@ export async function updateGuestRsvpById(
       guestName: full_name,
       status: updated.rsvp_status,
       guestCount: updated.number_of_guests,
+      previousStatus: previous_status,
+      previousGuestCount: previous_count,
     };
     setImmediate(() => {
       void sendRsvpNotification(notification).catch(error => {

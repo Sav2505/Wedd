@@ -126,6 +126,11 @@ type SortField = 'name' | 'gift';
 type GiftKind = 'מזומן' | "צ'ק" | 'ביט' | 'פייבוקס' | 'העברה בנקאית' | 'אחר';
 
 const GIFT_KIND_OPTIONS: GiftKind[] = ['מזומן', "צ'ק", 'ביט', 'פייבוקס', 'העברה בנקאית', 'אחר'];
+const RSVP_LABELS: Record<ManagedGuest['rsvp_status'], string> = {
+    PENDING: 'ממתין',
+    COMING: 'אישר',
+    NOT_COMING: 'סירב',
+};
 
 interface Props {
     guests: ManagedGuest[];
@@ -344,7 +349,7 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
 
             {guests.length === 0 ? (
                 <Typography variant="body2" sx={{ color: 'text.secondary', py: 3, textAlign: 'center' }}>
-                    עדיין אין אורחים שאישרו הגעה.
+                    עדיין אין אורחים.
                 </Typography>
             ) : filteredSortedGuests.length === 0 ? (
                 <Typography variant="body2" sx={{ color: 'text.secondary', py: 3, textAlign: 'center' }}>
@@ -377,6 +382,8 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                                 </TableCell>
                                 <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }}>טלפון</TableCell>
                                 <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }}>צד</TableCell>
+                                <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }}>קבוצה</TableCell>
+                                <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }}>סטטוס הגעה</TableCell>
                                 <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }} align="center">מס' אורחים</TableCell>
                                 <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }} align="center">
                                     <TableSortLabel
@@ -418,6 +425,8 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                                     <TableCell>
                                         {guest.side ? <Chip size="small" label={guest.side} sx={{ height: 20, fontSize: '0.68rem' }} /> : '—'}
                                     </TableCell>
+                                    <TableCell>{guest.group_name || '—'}</TableCell>
+                                    <TableCell>{RSVP_LABELS[guest.rsvp_status]}</TableCell>
                                     <TableCell align="center">{guest.number_of_guests}</TableCell>
                                     <TableCell align="center">
                                         <GiftAmountCell guest={guest} onUpdateGiftAmount={onUpdateGiftAmount} />

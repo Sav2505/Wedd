@@ -244,6 +244,8 @@ function GiftNotesCell({ guest, onUpdateGiftNotes }: {
                 onChange={(event) => { setValue(event.target.value); setSaveStatus('idle'); }}
                 onBlur={() => void commit()}
                 placeholder="הוספת הערה"
+                error={saveStatus === 'error'}
+                helperText={saveStatus === 'error' ? 'השמירה נכשלה, נסו שוב' : undefined}
                 inputProps={{ 'aria-label': `הערות עבור ${guest.first_name} ${guest.last_name}` }}
                 sx={{ flex: 1, minWidth: 0 }}
             />

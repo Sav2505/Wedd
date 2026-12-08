@@ -459,7 +459,14 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                                         {guest.side ? <Chip size="small" label={guest.side} sx={{ height: 20, fontSize: '0.68rem' }} /> : '—'}
                                     </TableCell>
                                     <TableCell>{guest.group_name || '—'}</TableCell>
-                                    <TableCell>{GIFT_RSVP_LABELS[guest.rsvp_status]}</TableCell>
+                                    <TableCell>
+                                        <Chip
+                                            size="small"
+                                            label={GIFT_RSVP_LABELS[guest.rsvp_status]}
+                                            color={guest.rsvp_status === 'COMING' ? 'success' : guest.rsvp_status === 'NOT_COMING' ? 'error' : 'warning'}
+                                            variant="outlined"
+                                        />
+                                    </TableCell>
                                     <TableCell align="center">{guest.number_of_guests}</TableCell>
                                     <TableCell align="center">
                                         <GiftAmountCell guest={guest} onUpdateGiftAmount={onUpdateGiftAmount} />

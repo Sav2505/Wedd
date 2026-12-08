@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+    Alert,
     Box,
+    Button,
     Chip,
     CircularProgress,
     Dialog,
+    DialogActions,
     DialogContent,
     DialogTitle,
+    FormControlLabel,
     InputAdornment,
     MenuItem,
+    Radio,
+    RadioGroup,
     Table,
     TableBody,
     TableCell,
@@ -24,8 +30,10 @@ import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 import { TablePagination } from '@mui/material';
 import { ManagedGuest } from '../../../types/domain';
+import { exportGuestGiftsToExcel, GIFT_RSVP_LABELS, type GiftExportSide } from '../../../utils/exportGuestGiftsToExcel';
 
 function buildWhatsAppChatUrl(phone: string): string {
     const digits = phone.replace(/\D/g, '');
@@ -126,11 +134,6 @@ type SortField = 'name' | 'gift';
 type GiftKind = 'מזומן' | "צ'ק" | 'ביט' | 'פייבוקס' | 'העברה בנקאית' | 'אחר';
 
 const GIFT_KIND_OPTIONS: GiftKind[] = ['מזומן', "צ'ק", 'ביט', 'פייבוקס', 'העברה בנקאית', 'אחר'];
-const RSVP_LABELS: Record<ManagedGuest['rsvp_status'], string> = {
-    PENDING: 'ממתין',
-    COMING: 'אישר',
-    NOT_COMING: 'סירב',
-};
 
 interface Props {
     guests: ManagedGuest[];
@@ -212,6 +215,10 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
     const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(PAGINATION_ROWS[0]);
+    const [exportOpen, setExportOpen] = useState(false);
+    const [exportSide, setExportSide] = useState<GiftExportSide>('all');
+    const [exporting, setExporting] = useState(false);
+    const [exportError, setExportError] = useState(false);
 
     useEffect(() => {
         setPage(0);
@@ -282,6 +289,19 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
         setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
     }
 
+    async function handleExport() {
+        setExporting(true);
+        setExportError(false);
+        try {
+            await exportGuestGiftsToExcel(filteredSortedGuests, exportSide);
+            setExportOpen(false);
+        } catch {
+            setExportError(true);
+        } finally {
+            setExporting(false);
+        }
+    }
+
     return (
         <Box>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1.5, flexWrap: 'wrap', gap: 1 }}>
@@ -321,6 +341,19 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                             color: '#fff',
                         }}
                     />
+                    <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<FileDownloadOutlinedIcon />}
+                        disabled={filteredSortedGuests.length === 0}
+                        onClick={() => {
+                            setExportSide('all');
+                            setExportError(false);
+                            setExportOpen(true);
+                        }}
+                    >
+                        ייצוא לאקסל
+                    </Button>
                 </Box>
             </Box>
 
@@ -426,7 +459,7 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                                         {guest.side ? <Chip size="small" label={guest.side} sx={{ height: 20, fontSize: '0.68rem' }} /> : '—'}
                                     </TableCell>
                                     <TableCell>{guest.group_name || '—'}</TableCell>
-                                    <TableCell>{RSVP_LABELS[guest.rsvp_status]}</TableCell>
+                                    <TableCell>{GIFT_RSVP_LABELS[guest.rsvp_status]}</TableCell>
                                     <TableCell align="center">{guest.number_of_guests}</TableCell>
                                     <TableCell align="center">
                                         <GiftAmountCell guest={guest} onUpdateGiftAmount={onUpdateGiftAmount} />
@@ -459,6 +492,37 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                     overflowX: 'hidden',
                 }}
             />
+
+            <Dialog
+                open={exportOpen}
+                onClose={() => { if (!exporting) setExportOpen(false); }}
+                fullWidth
+                maxWidth="xs"
+                dir="rtl"
+                aria-labelledby="gift-export-dialog-title"
+            >
+                <DialogTitle id="gift-export-dialog-title">ייצוא מתנות לאקסל</DialogTitle>
+                <DialogContent>
+                    <Typography id="gift-export-side-label" variant="body2" sx={{ mb: 1 }}>סינון לפי צד</Typography>
+                    <RadioGroup
+                        aria-labelledby="gift-export-side-label"
+                        value={exportSide}
+                        onChange={(event) => setExportSide(event.target.value as GiftExportSide)}
+                    >
+                        <FormControlLabel value="all" control={<Radio />} label="ללא סינון" />
+                        <FormControlLabel value="חתן" control={<Radio />} label="חתן (כולל משותפים)" />
+                        <FormControlLabel value="כלה" control={<Radio />} label="כלה (כולל משותפים)" />
+                    </RadioGroup>
+                    {search.trim() && <Typography variant="body2" color="text.secondary">הייצוא כולל את תוצאות החיפוש בכל העמודים.</Typography>}
+                    {exportError && <Alert severity="error" sx={{ mt: 1 }}>ייצוא הקובץ נכשל. נסו שוב.</Alert>}
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setExportOpen(false)} disabled={exporting}>ביטול</Button>
+                    <Button onClick={() => void handleExport()} disabled={exporting} variant="contained" startIcon={<FileDownloadOutlinedIcon />}>
+                        {exporting ? 'מייצא...' : 'ייצוא לאקסל'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
 
             <Dialog
                 open={selectedGiftKind !== null}

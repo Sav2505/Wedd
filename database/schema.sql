@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS guests (
   gift_amount INTEGER     DEFAULT NULL,
   wedding_id  INTEGER     NOT NULL REFERENCES wedding_info(id) ON DELETE CASCADE,
   gift_kind   TEXT        DEFAULT NULL,
+  gift_notes  TEXT        DEFAULT NULL,
   requested_dish_type TEXT DEFAULT NULL,
   dish_notes TEXT DEFAULT NULL,
   vegetarian_count INTEGER NOT NULL DEFAULT 0,

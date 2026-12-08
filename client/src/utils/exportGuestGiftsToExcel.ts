@@ -3,7 +3,7 @@ import { saveAs } from 'file-saver';
 import type { ManagedGuest } from '../types/domain';
 
 export type GiftExportSide = 'all' | 'חתן' | 'כלה';
-type GiftExportGuest = Pick<ManagedGuest, 'first_name' | 'last_name' | 'group_name' | 'number_of_guests' | 'rsvp_status' | 'gift_amount' | 'gift_kind' | 'side'>;
+type GiftExportGuest = Pick<ManagedGuest, 'first_name' | 'last_name' | 'group_name' | 'number_of_guests' | 'rsvp_status' | 'gift_amount' | 'gift_kind' | 'gift_notes' | 'side'>;
 
 export const GIFT_RSVP_LABELS: Record<ManagedGuest['rsvp_status'], string> = {
     PENDING: 'ממתין',
@@ -43,7 +43,7 @@ export function createGuestGiftsWorkbook(guests: GiftExportGuest[], side: GiftEx
             status: GIFT_RSVP_LABELS[guest.rsvp_status],
             amount: guest.gift_amount ?? null,
             kind: guest.gift_kind ?? '',
-            notes: '',
+            notes: guest.gift_notes ?? '',
         });
     });
     sheet.autoFilter = 'A1:G1';

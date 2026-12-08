@@ -107,6 +107,7 @@ export async function updateGuest(
     plus_count?: number;
     gift_amount?: number | null;
     gift_kind?: string | null;
+    gift_notes?: string | null;
   },
 ): Promise<ManagedGuest> {
   const { data } = await api.put<ApiResponse<ManagedGuest>>(`/guests/${id}`, payload);

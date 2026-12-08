@@ -16,6 +16,12 @@
 
 ---
 
+## Guest Gift Notes (Existing Database)
+
+Apply `migration_036_guest_gift_notes.sql` before deploying the updated server and client. Do not rerun the seed.
+
+---
+
 ## Floor Plan Elements (Existing Database)
 
 Apply `migration_035_floor_plan_elements.sql` before deploying the updated server and client. Do not rerun the seed.

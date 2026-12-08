@@ -269,6 +269,7 @@ export interface ManagedGuest {
   created_at: string;
   gift_amount: number | null;
   gift_kind: string | null;
+  gift_notes: string | null;
   requested_dish_type: string | null;
   dish_notes: string | null;
   is_toured: boolean;

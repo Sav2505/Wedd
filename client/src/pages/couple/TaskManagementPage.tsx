@@ -42,6 +42,7 @@ export default function TaskManagementPage() {
     return stored ? Number(stored) : 450;
   });
   const [guests, setGuests] = useState<ManagedGuest[]>([]);
+  const [savingGiftNotes, setSavingGiftNotes] = useState(0);
   const confirmedCount = useMemo(
     () => guests
       .filter(g => g.rsvp_status === 'COMING')
@@ -160,6 +161,16 @@ export default function TaskManagementPage() {
     setGuests(prev => prev.map(g => g.id === guestId ? { ...g, gift_kind: kind } : g));
   }
 
+  async function handleUpdateGiftNotes(guestId: string, notes: string | null): Promise<void> {
+    setSavingGiftNotes(count => count + 1);
+    try {
+      await updateGuest(guestId, { gift_notes: notes });
+      setGuests(prev => prev.map(g => g.id === guestId ? { ...g, gift_notes: notes } : g));
+    } finally {
+      setSavingGiftNotes(count => count - 1);
+    }
+  }
+
   function openAdd() { setSelectedTask(null); setDialogMode('add'); }
   function openEdit(t: WeddingTask) { setSelectedTask(t); setDialogMode('edit'); }
   function openDelete(t: WeddingTask) { setSelectedTask(t); setDialogMode('delete'); }
@@ -256,6 +267,8 @@ export default function TaskManagementPage() {
                 guests={guests}
                 onUpdateGiftAmount={handleUpdateGiftAmount}
                 onUpdateGiftKind={handleUpdateGiftKind}
+                onUpdateGiftNotes={handleUpdateGiftNotes}
+                savingGiftNotes={savingGiftNotes > 0}
               />
             </Box>
           </motion.div>

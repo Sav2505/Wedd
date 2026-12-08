@@ -191,6 +191,7 @@ export async function listGuests(
     g.created_at,
     g.gift_amount,
     g.gift_kind,
+    g.gift_notes,
     g.requested_dish_type,
     g.dish_notes
   FROM guests g
@@ -264,7 +265,8 @@ export async function createGuest(payload: {
       GREATEST(number_of_guests - vegetarian_count - vegan_count, 0)::int AS regular_count,
       created_at,
         gift_amount,
-        gift_kind
+        gift_kind,
+        gift_notes
       `, [payload.wedding_id, fullName, firstName, lastName, phone, payload.side ?? null, payload.guest_group_id ?? null, plusCount, giftAmount ?? null, payload.gift_kind ?? null]);
 
   return rows[0];
@@ -279,6 +281,7 @@ export async function updateGuest(id: string, payload: {
   plus_count?: number;
   gift_amount?: number | null;
   gift_kind?: string | null;
+  gift_notes?: string | null;
 }): Promise<ManagedGuest> {
   const current = await pool.query<{
     first_name: string | null;
@@ -324,6 +327,7 @@ export async function updateGuest(id: string, payload: {
   if (plusCount !== undefined) assign('plus_count', plusCount);
   if (payload.gift_amount !== undefined) assign('gift_amount', payload.gift_amount);
   if (payload.gift_kind !== undefined) assign('gift_kind', payload.gift_kind);
+  if (payload.gift_notes !== undefined) assign('gift_notes', payload.gift_notes);
   if (assignments.length === 0) assignments.push('gift_amount = gift_amount');
   values.push(id);
 
@@ -351,7 +355,8 @@ export async function updateGuest(id: string, payload: {
       GREATEST(number_of_guests - vegetarian_count - vegan_count, 0)::int AS regular_count,
       created_at,
       gift_amount,
-      gift_kind
+      gift_kind,
+      gift_notes
   `, values);
 
   if (rows.length === 0) throw createError('אורח לא נמצא', 404);

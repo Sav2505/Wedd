@@ -172,7 +172,12 @@ export async function updateGuest(req: Request, res: Response, next: NextFunctio
       plus_count?: number;
       gift_amount?: number | null;
       gift_kind?: string | null;
+      gift_notes?: string | null;
     };
+
+    if (payload.gift_notes != null && typeof payload.gift_notes !== 'string') {
+      return next(createError('הערות המתנה חייבות להיות טקסט', 400));
+    }
 
     const guest = await guestsService.updateGuest(req.params.id, payload);
     res.json({ success: true, data: guest });

@@ -58,15 +58,23 @@ test('concurrent gift updates only write the field included in each request', as
     await Promise.all([
       updateGuest('guest-1', { gift_amount: 500 }),
       updateGuest('guest-1', { gift_kind: 'מזומן' }),
+      updateGuest('guest-1', { gift_notes: 'מתנה משותפת' }),
     ]);
 
-    assert.equal(updates.length, 2);
+    assert.equal(updates.length, 3);
     const amountUpdate = updates.find(({ sql }) => sql.includes('gift_amount ='));
     const kindUpdate = updates.find(({ sql }) => sql.includes('gift_kind ='));
+    const notesUpdate = updates.find(({ sql }) => sql.includes('gift_notes ='));
     assert.ok(amountUpdate);
     assert.ok(kindUpdate);
+    assert.ok(notesUpdate);
     assert.doesNotMatch(amountUpdate.sql, /gift_kind\s*=/);
+    assert.doesNotMatch(amountUpdate.sql, /gift_notes\s*=/);
     assert.doesNotMatch(kindUpdate.sql, /gift_amount\s*=/);
+    assert.doesNotMatch(kindUpdate.sql, /gift_notes\s*=/);
+    assert.doesNotMatch(notesUpdate.sql, /gift_(amount|kind)\s*=/);
+    assert.deepEqual(notesUpdate.values, ['מתנה משותפת', 'guest-1']);
+    assert.match(notesUpdate.sql, /RETURNING[\s\S]*gift_notes/);
   } finally {
     pool.query = originalQuery;
   }
@@ -77,6 +85,7 @@ test('guest list returns the second reminder timestamp for the requested wedding
   const sentAt = '2027-01-02T10:00:00.000Z';
   pool.query = (async (sql: string, values?: unknown[]) => {
     assert.match(sql, /g\.second_reminder_sent_at/);
+    assert.match(sql, /g\.gift_notes/);
     assert.match(sql, /g\.wedding_id = \$1/);
     assert.deepEqual(values, [12]);
     return { rows: [{ id: 'guest-1', second_reminder_sent_at: sentAt }] };

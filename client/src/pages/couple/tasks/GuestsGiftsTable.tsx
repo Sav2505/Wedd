@@ -139,6 +139,8 @@ interface Props {
     guests: ManagedGuest[];
     onUpdateGiftAmount: (guestId: string, amount: number | null) => Promise<void>;
     onUpdateGiftKind: (guestId: string, kind: string | null) => Promise<void>;
+    onUpdateGiftNotes: (guestId: string, notes: string | null) => Promise<void>;
+    savingGiftNotes: boolean;
 }
 
 const PAGINATION_ROWS = [10, 25, 50];
@@ -208,7 +210,49 @@ function GiftKindCell({
     );
 }
 
-export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGiftKind }: Props) {
+function GiftNotesCell({ guest, onUpdateGiftNotes }: {
+    guest: ManagedGuest;
+    onUpdateGiftNotes: (guestId: string, notes: string | null) => Promise<void>;
+}) {
+    const [value, setValue] = useState(guest.gift_notes ?? '');
+    const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
+
+    useEffect(() => {
+        setValue(guest.gift_notes ?? '');
+    }, [guest.gift_notes]);
+
+    async function commit() {
+        const notes = value.trim() ? value : null;
+        if (notes === (guest.gift_notes ?? null)) return;
+        setSaveStatus('saving');
+        try {
+            await onUpdateGiftNotes(guest.id, notes);
+            setSaveStatus('saved');
+        } catch {
+            setSaveStatus('error');
+        }
+    }
+
+    return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, minWidth: 200 }}>
+            <TextField
+                size="small"
+                multiline
+                maxRows={3}
+                value={value}
+                disabled={saveStatus === 'saving'}
+                onChange={(event) => { setValue(event.target.value); setSaveStatus('idle'); }}
+                onBlur={() => void commit()}
+                placeholder="הוספת הערה"
+                inputProps={{ 'aria-label': `הערות עבור ${guest.first_name} ${guest.last_name}` }}
+                sx={{ flex: 1, minWidth: 0 }}
+            />
+            <GiftSaveIndicator status={saveStatus} />
+        </Box>
+    );
+}
+
+export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGiftKind, onUpdateGiftNotes, savingGiftNotes }: Props) {
     const [search, setSearch] = useState('');
     const [selectedGiftKind, setSelectedGiftKind] = useState<string | null>(null);
     const [sortField, setSortField] = useState<SortField>('name');
@@ -429,6 +473,7 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                                     </TableSortLabel>
                                 </TableCell>
                                 <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }} align="center">סוג תשלום</TableCell>
+                                <TableCell sx={{ fontWeight: 700, bgcolor: '#FFFCF5' }}>הערות</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -473,6 +518,9 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                                     </TableCell>
                                     <TableCell align="center">
                                         <GiftKindCell guest={guest} onUpdateGiftKind={onUpdateGiftKind} />
+                                    </TableCell>
+                                    <TableCell>
+                                        <GiftNotesCell guest={guest} onUpdateGiftNotes={onUpdateGiftNotes} />
                                     </TableCell>
                                 </TableRow>
                             ))}
@@ -525,7 +573,7 @@ export default function GuestGiftsTable({ guests, onUpdateGiftAmount, onUpdateGi
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => setExportOpen(false)} disabled={exporting}>ביטול</Button>
-                    <Button onClick={() => void handleExport()} disabled={exporting} variant="contained" startIcon={<FileDownloadOutlinedIcon />}>
+                    <Button onClick={() => void handleExport()} disabled={exporting || savingGiftNotes} variant="contained" startIcon={<FileDownloadOutlinedIcon />}>
                         {exporting ? 'מייצא...' : 'ייצוא לאקסל'}
                     </Button>
                 </DialogActions>

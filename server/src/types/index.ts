@@ -252,6 +252,9 @@ export interface WeddingTask {
   price_per_plate: number | null;
   /** Venue-only: minimum guest commitment */
   min_commitment: number | null;
+  actual_guest_count: number | null;
+  actual_child_count: number | null;
+  price_per_child: number | null;
   due_date: string | null;
   phone: string | null;
   website: string | null;

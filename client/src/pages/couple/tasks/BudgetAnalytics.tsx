@@ -18,6 +18,7 @@ import {
 import { motion } from 'framer-motion';
 import { WeddingTask } from '../../../types/domain';
 import { CATEGORY_OPTIONS } from './TaskDialog';
+import { getTaskBudgetTotal } from '../../../utils/taskBudget';
 
 // ─── Bar colors: green (small) → orange (large) ──────────────────────────────────
 
@@ -80,8 +81,9 @@ export default function BudgetAnalytics({ tasks }: Props) {
     // Pie: expenses by category
     const catMap: Record<string, number> = {};
     tasks.forEach(t => {
-      if (Number(t.total_amount) > 0) {
-        catMap[t.category] = (catMap[t.category] ?? 0) + Number(t.total_amount);
+      const total = getTaskBudgetTotal(t);
+      if (total > 0) {
+        catMap[t.category] = (catMap[t.category] ?? 0) + total;
       }
     });
     const pieData = Object.entries(catMap)
@@ -89,8 +91,8 @@ export default function BudgetAnalytics({ tasks }: Props) {
       .sort((a, b) => b.value - a.value);
 
     // Stats
-    const amounts = tasks.filter(t => Number(t.total_amount) > 0).map(t => Number(t.total_amount));
-    const total = tasks.reduce((s, t) => s + Number(t.total_amount), 0);
+    const amounts = tasks.map(getTaskBudgetTotal).filter(amount => amount > 0);
+    const total = amounts.reduce((sum, amount) => sum + amount, 0);
     const paid  = tasks.reduce((s, t) => s + Number(t.paid_amount), 0);
     const avg   = amounts.length > 0 ? amounts.reduce((s, v) => s + v, 0) / amounts.length : 0;
     const max   = amounts.length > 0 ? Math.max(...amounts) : 0;

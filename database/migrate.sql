@@ -98,6 +98,9 @@
 \echo '==> Running migration_036_guest_gift_notes.sql...'
 \i migration_036_guest_gift_notes.sql
 
+\echo '==> Running migration_037_venue_actual_attendance.sql...'
+\i migration_037_venue_actual_attendance.sql
+
 \echo '==> Running seed.sql...'
 \i seed.sql
 

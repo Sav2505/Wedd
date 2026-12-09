@@ -299,6 +299,12 @@ export interface WeddingTask {
   price_per_plate: number | null;
   /** Venue-only: minimum guest commitment */
   min_commitment: number | null;
+  /** Venue-only: actual adult guests after the event, excluding children */
+  actual_guest_count: number | null;
+  /** Venue-only: actual children after the event */
+  actual_child_count: number | null;
+  /** Venue-only: price per child (₪) */
+  price_per_child: number | null;
   due_date: string | null;
   phone: string | null;
   website: string | null;

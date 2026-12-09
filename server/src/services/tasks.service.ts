@@ -12,6 +12,9 @@ export interface TaskCreateInput {
   total_amount?: number;
   price_per_plate?: number | null;
   min_commitment?: number | null;
+  actual_guest_count?: number | null;
+  actual_child_count?: number | null;
+  price_per_child?: number | null;
   due_date?: string | null;
   phone?: string | null;
   website?: string | null;
@@ -39,8 +42,9 @@ export async function createTask(data: TaskCreateInput, coupleId: string): Promi
   const { rows } = await pool.query<WeddingTask>(
     `INSERT INTO wedding_tasks
        (wedding_id, task_name, supplier_name, category, status, deposit, paid_amount, total_amount,
-        price_per_plate, min_commitment, due_date, phone, website, notes, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+          price_per_plate, min_commitment, actual_guest_count, actual_child_count, price_per_child,
+          due_date, phone, website, notes, created_by)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
      RETURNING *`,
     [
       data.wedding_id,
@@ -53,6 +57,9 @@ export async function createTask(data: TaskCreateInput, coupleId: string): Promi
       data.total_amount ?? 0,
       data.price_per_plate ?? null,
       data.min_commitment ?? null,
+      data.actual_guest_count ?? null,
+      data.actual_child_count ?? null,
+      data.price_per_child ?? null,
       data.due_date ?? null,
       data.phone ?? null,
       data.website ?? null,
@@ -67,7 +74,7 @@ export async function updateTask(id: string, data: TaskUpdateInput): Promise<Wed
   const allowed: Array<keyof TaskUpdateInput> = [
     'task_name', 'supplier_name', 'category', 'status',
     'deposit', 'paid_amount', 'total_amount',
-    'price_per_plate', 'min_commitment',
+    'price_per_plate', 'min_commitment', 'actual_guest_count', 'actual_child_count', 'price_per_child',
     'due_date', 'phone', 'website', 'notes',
   ];
 

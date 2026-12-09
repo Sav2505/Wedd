@@ -22,6 +22,7 @@ import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
 import { motion, AnimatePresence } from 'framer-motion';
 import { TaskCategory, TaskFormData, TaskStatus, WeddingTask } from '../../../types/domain';
+import { getTaskBudgetTotal, hasActualVenueAttendance } from '../../../utils/taskBudget';
 
 // ─── Constants ────────────────────────────────────────────────
 
@@ -81,6 +82,9 @@ const EMPTY_FORM: TaskFormData = {
   total_amount: 0,
   price_per_plate: null,
   min_commitment: null,
+  actual_guest_count: null,
+  actual_child_count: null,
+  price_per_child: null,
   due_date: null,
   phone: null,
   website: null,
@@ -223,6 +227,7 @@ export default function TaskDialog({ open, mode, task, guestCount = 0, confirmed
   const [saving, setSaving] = useState(false);
 
   const isVenue = form.category === 'venue';
+  const actualVenueTotal = getTaskBudgetTotal(form);
 
   // Venue computed total
   const venueComputedTotal = useMemo(() => {
@@ -250,6 +255,9 @@ export default function TaskDialog({ open, mode, task, guestCount = 0, confirmed
           total_amount:    Number(task.total_amount),
           price_per_plate: task.price_per_plate != null ? Number(task.price_per_plate) : null,
           min_commitment:  task.min_commitment  != null ? Number(task.min_commitment)  : null,
+          actual_guest_count: task.actual_guest_count != null ? Number(task.actual_guest_count) : null,
+          actual_child_count: task.actual_child_count != null ? Number(task.actual_child_count) : null,
+          price_per_child: task.price_per_child != null ? Number(task.price_per_child) : null,
           due_date:        task.due_date,
           phone:           task.phone,
           website:         task.website,
@@ -285,6 +293,8 @@ export default function TaskDialog({ open, mode, task, guestCount = 0, confirmed
     if (isVenue) {
       if (!form.price_per_plate || form.price_per_plate <= 0)
         next.price_per_plate = 'מחיר למנה הוא שדה חובה לאולם';
+      if (Number(form.actual_child_count) > 0 && (form.price_per_child == null || form.price_per_child < 0))
+        next.price_per_child = 'יש להזין מחיר לילד כשנרשמו ילדים בפועל';
     } else {
       if (form.total_amount < 0) next.total_amount = 'סכום כולל לא יכול להיות שלילי';
     }
@@ -292,7 +302,9 @@ export default function TaskDialog({ open, mode, task, guestCount = 0, confirmed
     if (form.deposit < 0)     next.deposit    = 'מקדמה לא יכולה להיות שלילית';
     if (form.paid_amount < 0) next.paid_amount = 'סכום ששולם לא יכול להיות שלילי';
 
-    const effectiveTotal = isVenue ? venueComputedTotal : form.total_amount;
+    const effectiveTotal = isVenue && hasActualVenueAttendance(form)
+      ? actualVenueTotal
+      : isVenue ? venueComputedTotal : form.total_amount;
     if (effectiveTotal > 0 && form.paid_amount > effectiveTotal)
       next.paid_amount = 'סכום ששולם לא יכול לעלות על הסכום הכולל';
     if (effectiveTotal > 0 && form.deposit > effectiveTotal)
@@ -514,6 +526,65 @@ export default function TaskDialog({ open, mode, task, guestCount = 0, confirmed
                         </AnimatePresence>
                       </Grid>
                     </Grid>
+                    {mode === 'edit' && (
+                      <>
+                        <Divider sx={{ mt: 2, mb: 1.5, borderColor: 'rgba(76,175,80,0.25)' }} />
+                        <Typography variant="subtitle2" fontWeight={700} color="success.dark" sx={{ mb: 1.5 }}>
+                          סגירת עלות אחרי האירוע
+                        </Typography>
+                        <Grid container spacing={2}>
+                          <Grid size={{ xs: 12, sm: 4 }}>
+                            <TextField
+                              label="אורחים שהגיעו בפועל (ללא ילדים)"
+                              type="number"
+                              fullWidth
+                              value={form.actual_guest_count ?? ''}
+                              onChange={e => setField('actual_guest_count', e.target.value === '' ? null : Math.max(0, Math.floor(Number(e.target.value))))}
+                              helperText="מספר האורחים לחיוב במחיר מנה"
+                              inputProps={{ min: 0, step: 1 }}
+                            />
+                          </Grid>
+                          <Grid size={{ xs: 12, sm: 4 }}>
+                            <TextField
+                              label="ילדים שהגיעו בפועל"
+                              type="number"
+                              fullWidth
+                              value={form.actual_child_count ?? ''}
+                              onChange={e => setField('actual_child_count', e.target.value === '' ? null : Math.max(0, Math.floor(Number(e.target.value))))}
+                              helperText="ילדים מחויבים בנפרד ממחיר מנה"
+                              inputProps={{ min: 0, step: 1 }}
+                            />
+                          </Grid>
+                          <Grid size={{ xs: 12, sm: 4 }}>
+                            <TextField
+                              label="מחיר לילד"
+                              type="number"
+                              fullWidth
+                              value={form.price_per_child ?? ''}
+                              onChange={e => setField('price_per_child', e.target.value === '' ? null : Math.max(0, Number(e.target.value)))}
+                              error={!!errors.price_per_child}
+                              helperText={errors.price_per_child ?? 'המחיר לכל ילד בפועל'}
+                              InputProps={{ startAdornment: <InputAdornment position="start">₪</InputAdornment> }}
+                              inputProps={{ min: 0, step: 0.01 }}
+                            />
+                          </Grid>
+                          {form.actual_guest_count != null && form.actual_child_count != null && (
+                            <Grid size={{ xs: 12 }}>
+                              {Number(form.actual_child_count) > 0 && form.price_per_child == null ? (
+                                <Alert severity="warning">יש להזין מחיר לילד כדי לחשב את העלות הסופית.</Alert>
+                              ) : (
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', p: 1.5, borderRadius: 2, bgcolor: 'rgba(76,175,80,0.08)' }}>
+                                  <Typography variant="body2" fontWeight={700}>עלות סופית לפי הגעה בפועל</Typography>
+                                  <Typography variant="h6" fontWeight={800} color="success.dark">
+                                    ₪{actualVenueTotal.toLocaleString('he-IL', { maximumFractionDigits: 0 })}
+                                  </Typography>
+                                </Box>
+                              )}
+                            </Grid>
+                          )}
+                        </Grid>
+                      </>
+                    )}
                     <Divider sx={{ mt: 2, mb: 0.5, borderColor: 'rgba(201,168,76,0.2)' }} />
                   </motion.div>
                 </Grid>

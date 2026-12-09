@@ -36,6 +36,7 @@ import PhoneIcon from '@mui/icons-material/Phone';
 import { AnimatePresence, motion } from 'framer-motion';
 import { TaskCategory, TaskStatus, WeddingTask } from '../../../types/domain';
 import { CATEGORY_OPTIONS, STATUS_OPTIONS } from './TaskDialog';
+import { getTaskBudgetTotal, hasActualVenueAttendance } from '../../../utils/taskBudget';
 
 // ─── Helpers ─────────────────────────────────────────────────
 
@@ -167,8 +168,8 @@ export default function TaskTable({ tasks, onEdit, onDelete }: Props) {
         supplier_name: task.supplier_name ?? '',
         deposit: String(Number(task.deposit)),
         paid_amount: String(Number(task.paid_amount)),
-        total_amount: String(Number(task.total_amount)),
-        remaining: String(Number(task.total_amount) - Number(task.paid_amount)),
+        total_amount: String(getTaskBudgetTotal(task)),
+        remaining: String(getTaskBudgetTotal(task) - Number(task.paid_amount)),
         due_date: task.due_date ?? '',
         notes: task.notes ?? '',
         phone: task.phone ?? '',
@@ -186,7 +187,7 @@ export default function TaskTable({ tasks, onEdit, onDelete }: Props) {
       if (sortKey === 'status') { av = a.status; bv = b.status; }
       if (sortKey === 'deposit') { av = Number(a.deposit); bv = Number(b.deposit); }
       if (sortKey === 'paid_amount') { av = Number(a.paid_amount); bv = Number(b.paid_amount); }
-      if (sortKey === 'remaining') { av = Number(a.total_amount) - Number(a.paid_amount); bv = Number(b.total_amount) - Number(b.paid_amount); }
+      if (sortKey === 'remaining') { av = getTaskBudgetTotal(a) - Number(a.paid_amount); bv = getTaskBudgetTotal(b) - Number(b.paid_amount); }
       if (sortKey === 'due_date') { av = a.due_date ?? '9999'; bv = b.due_date ?? '9999'; }
       if (sortKey === 'notes') { av = (a.notes ?? '').toLowerCase(); bv = (b.notes ?? '').toLowerCase(); }
       if (sortKey === 'phone') { av = (a.phone ?? '').toLowerCase(); bv = (b.phone ?? '').toLowerCase(); }
@@ -199,8 +200,8 @@ export default function TaskTable({ tasks, onEdit, onDelete }: Props) {
   const totals = useMemo(() => filtered.reduce((sum, task) => ({
     deposit: sum.deposit + Number(task.deposit),
     paid: sum.paid + Number(task.paid_amount),
-    total: sum.total + Number(task.total_amount),
-    remaining: sum.remaining + Number(task.total_amount) - Number(task.paid_amount),
+    total: sum.total + getTaskBudgetTotal(task),
+    remaining: sum.remaining + getTaskBudgetTotal(task) - Number(task.paid_amount),
   }), { deposit: 0, paid: 0, total: 0, remaining: 0 }), [filtered]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
@@ -436,7 +437,8 @@ export default function TaskTable({ tasks, onEdit, onDelete }: Props) {
                 </TableRow>
               ) : (
                 paginated.map(task => {
-                  const remaining = Number(task.total_amount) - Number(task.paid_amount);
+                  const taskTotal = getTaskBudgetTotal(task);
+                  const remaining = taskTotal - Number(task.paid_amount);
                   return (
                     <motion.tr
                       key={task.id}
@@ -467,7 +469,14 @@ export default function TaskTable({ tasks, onEdit, onDelete }: Props) {
                       </TableCell>
                       <TableCell sx={{ display: visibleColumns.includes('deposit') ? 'table-cell' : 'none', color: 'text.secondary' }}>{fmtMoney(Number(task.deposit))}</TableCell>
                       <TableCell sx={{ display: visibleColumns.includes('paid_amount') ? 'table-cell' : 'none', color: '#2e7d32', fontWeight: 600 }}>{fmtMoney(Number(task.paid_amount))}</TableCell>
-                      <TableCell sx={{ display: visibleColumns.includes('total_amount') ? 'table-cell' : 'none', fontWeight: 700 }}>{fmtMoney(Number(task.total_amount))}</TableCell>
+                      <TableCell sx={{ display: visibleColumns.includes('total_amount') ? 'table-cell' : 'none', fontWeight: 700 }}>
+                        {fmtMoney(taskTotal)}
+                        {task.category === 'venue' && (
+                          <Typography variant="caption" display="block" color={hasActualVenueAttendance(task) ? 'success.main' : 'text.secondary'}>
+                            {hasActualVenueAttendance(task) ? 'סופי' : 'אומדן'}
+                          </Typography>
+                        )}
+                      </TableCell>
                       <TableCell sx={{ display: visibleColumns.includes('remaining') ? 'table-cell' : 'none', color: remaining > 0 ? '#c62828' : '#2e7d32', fontWeight: 600 }}>
                         {fmtMoney(remaining)}
                       </TableCell>

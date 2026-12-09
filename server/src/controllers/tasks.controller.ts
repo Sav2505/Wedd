@@ -57,6 +57,16 @@ export async function createTask(req: Request, res: Response, next: NextFunction
     const deposit = Number(body.deposit ?? 0);
     const paid_amount = Number(body.paid_amount ?? 0);
     const total_amount = Number(body.total_amount ?? 0);
+    const actual_guest_count = body.actual_guest_count == null ? null : Number(body.actual_guest_count);
+    const actual_child_count = body.actual_child_count == null ? null : Number(body.actual_child_count);
+    const price_per_child = body.price_per_child == null ? null : Number(body.price_per_child);
+
+    if ((actual_guest_count !== null && (!Number.isInteger(actual_guest_count) || actual_guest_count < 0)) ||
+      (actual_child_count !== null && (!Number.isInteger(actual_child_count) || actual_child_count < 0)) ||
+      (price_per_child !== null && (!Number.isFinite(price_per_child) || price_per_child < 0)) ||
+      (actual_child_count !== null && actual_child_count > 0 && price_per_child === null)) {
+      res.status(400).json({ success: false, message: 'נתוני הגעה ומחיר לילד אינם תקינים' }); return;
+    }
 
     if (deposit < 0 || paid_amount < 0 || total_amount < 0) {
       res.status(400).json({ success: false, message: 'סכומים לא יכולים להיות שליליים' }); return;
@@ -79,6 +89,9 @@ export async function createTask(req: Request, res: Response, next: NextFunction
       total_amount,
       price_per_plate: body.price_per_plate != null ? Number(body.price_per_plate) : null,
       min_commitment: body.min_commitment != null ? Number(body.min_commitment) : null,
+      actual_guest_count,
+      actual_child_count,
+      price_per_child,
       due_date: (body.due_date as string | undefined) || null,
       phone: (body.phone as string | undefined)?.trim() || null,
       website: (body.website as string | undefined)?.trim() || null,
@@ -110,6 +123,22 @@ export async function updateTask(req: Request, res: Response, next: NextFunction
     const deposit = body.deposit !== undefined ? Number(body.deposit) : undefined;
     const paid_amount = body.paid_amount !== undefined ? Number(body.paid_amount) : undefined;
     const total_amount = body.total_amount !== undefined ? Number(body.total_amount) : undefined;
+    const actual_guest_count = body.actual_guest_count === undefined || body.actual_guest_count === null
+      ? body.actual_guest_count as null | undefined
+      : Number(body.actual_guest_count);
+    const actual_child_count = body.actual_child_count === undefined || body.actual_child_count === null
+      ? body.actual_child_count as null | undefined
+      : Number(body.actual_child_count);
+    const price_per_child = body.price_per_child === undefined || body.price_per_child === null
+      ? body.price_per_child as null | undefined
+      : Number(body.price_per_child);
+
+    if ((typeof actual_guest_count === 'number' && (!Number.isInteger(actual_guest_count) || actual_guest_count < 0)) ||
+      (typeof actual_child_count === 'number' && (!Number.isInteger(actual_child_count) || actual_child_count < 0)) ||
+      (typeof price_per_child === 'number' && (!Number.isFinite(price_per_child) || price_per_child < 0)) ||
+      (typeof actual_child_count === 'number' && actual_child_count > 0 && price_per_child === null)) {
+      res.status(400).json({ success: false, message: 'נתוני הגעה ומחיר לילד אינם תקינים' }); return;
+    }
 
     if ((deposit !== undefined && deposit < 0) ||
       (paid_amount !== undefined && paid_amount < 0) ||
@@ -127,6 +156,9 @@ export async function updateTask(req: Request, res: Response, next: NextFunction
       ...(total_amount !== undefined && { total_amount }),
       ...(body.price_per_plate !== undefined && { price_per_plate: body.price_per_plate != null ? Number(body.price_per_plate) : null }),
       ...(body.min_commitment !== undefined && { min_commitment: body.min_commitment != null ? Number(body.min_commitment) : null }),
+      ...(body.actual_guest_count !== undefined && { actual_guest_count }),
+      ...(body.actual_child_count !== undefined && { actual_child_count }),
+      ...(body.price_per_child !== undefined && { price_per_child }),
       ...(body.due_date !== undefined && { due_date: (body.due_date as string) || null }),
       ...(body.phone !== undefined && { phone: (body.phone as string)?.trim() || null }),
       ...(body.website !== undefined && { website: (body.website as string)?.trim() || null }),

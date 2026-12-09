@@ -20,6 +20,10 @@
 
 Apply `migration_036_guest_gift_notes.sql` before deploying the updated server and client. Do not rerun the seed.
 
+## Venue Actual Attendance (Existing Database)
+
+Apply `migration_037_venue_actual_attendance.sql` before deploying the updated server and client. Do not rerun the seed. The pre-event estimate remains stored in `total_amount`; budget views use actual attendance once both counts are entered.
+
 ---
 
 ## Floor Plan Elements (Existing Database)

@@ -14,6 +14,7 @@ import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import { WeddingTask } from '../../../types/domain';
+import { getTaskBudgetTotal } from '../../../utils/taskBudget';
 
 // Global Variables
 const expectedComingPresent = 0.8;
@@ -123,7 +124,7 @@ export default function TaskSummaryCards({ tasks, guests, guestCount, confirmedC
     const total = tasks.length;
     const completed = tasks.filter(t => t.status === 'completed').length;
     const pending = tasks.filter(t => !['completed', 'cancelled'].includes(t.status)).length;
-    const budget = tasks.reduce((s, t) => s + Number(t.total_amount), 0);
+    const budget = tasks.reduce((s, t) => s + getTaskBudgetTotal(t), 0);
     const paid = tasks.reduce((s, t) => s + Number(t.paid_amount), 0);
     const remaining = budget - paid;
     const deposits = tasks.reduce((s, t) => s + Number(t.deposit), 0);

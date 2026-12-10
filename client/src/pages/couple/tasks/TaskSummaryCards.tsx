@@ -129,7 +129,7 @@ export default function TaskSummaryCards({ tasks, guests, guestCount, confirmedC
     const remaining = budget - paid;
     const deposits = tasks.reduce((s, t) => s + Number(t.deposit), 0);
     const income = invitationRoundStarted
-      ? Math.round(confirmedCount * 0.9) * avgGift
+      ? confirmedCount * avgGift
       : guestCount * avgGift * expectedComingPresent;
     const profitLoss = income - budget;
     const paidPct = budget > 0 ? Math.min(100, (paid / budget) * 100) : 0;
@@ -251,7 +251,7 @@ export default function TaskSummaryCards({ tasks, guests, guestCount, confirmedC
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
               <Typography variant="caption" color="text.secondary">
                 {invitationRoundStarted
-                  ? `${Math.round(confirmedCount * 0.9)} מתוך ${confirmedCount} מאשרים × ₪${avgGift.toLocaleString('he-IL')}`
+                  ? `${confirmedCount} מאשרים × ₪${avgGift.toLocaleString('he-IL')}`
                   : `${guestCount} אורחים × ₪${avgGift.toLocaleString('he-IL')} × ${expectedComingPresent * 100}%`}
               </Typography>
               <Tooltip title="ערוך סכום מתנה ממוצע">
